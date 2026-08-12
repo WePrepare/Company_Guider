@@ -1,0 +1,18 @@
+{
+  "name": "@ai/m15-company-guider",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "main": "./src/index.ts",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "dev": "vite --port 5215",
+    "build": "vite build",
+    "preview": "vite preview --port 5215"
+  },
+  "dependencies": {
+    "@ai/core": "*"
+  }
+}

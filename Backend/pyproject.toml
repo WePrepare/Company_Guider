@@ -1,0 +1,54 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "ai-interviewer-backend"
+version = "0.1.0"
+description = "AI Interviewer / placement preparation platform — backend"
+requires-python = ">=3.11"
+dependencies = [
+    "fastapi>=0.115",
+    "sqlmodel>=0.0.22",
+    "uvicorn[standard]>=0.30",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8",
+    "httpx>=0.27",
+    "ruff>=0.6",
+]
+
+[tool.setuptools.packages.find]
+# Flat layout: `core` is the shared wiring, `gateway` mounts everything, and
+# each `backend_MNN_*` is one module. Without this, setuptools cannot
+# disambiguate them.
+include = ["core*", "gateway*", "backend_*"]
+namespaces = false
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]
+# `N` (pep8-naming) is deliberately NOT selected: packages are named
+# backend_M15_Company_Guider to match plan_in_depth/ and Frontend/, which would
+# trip N999 invalid-module-name. If N is ever enabled, add a per-file ignore.
+
+[tool.ruff.lint.per-file-ignores]
+# `Depends(...)` / `Query(...)` in argument defaults is the canonical FastAPI
+# idiom, not the mutable-default bug B008 exists to catch.
+"**/router.py" = ["B008"]
+# The module registry is a column-aligned data table. Alignment is the whole
+# readability win; wrapping 19 rows across 130 lines would lose it to satisfy a
+# line limit that exists for prose and logic, not tables.
+"core/modules_meta.py" = ["E501"]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["backend_M15_Company_Guider"]
+markers = [
+    "gate: release-blocking acceptance gate (spec §13)",
+]
