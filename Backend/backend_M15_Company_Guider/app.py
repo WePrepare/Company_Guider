@@ -13,11 +13,10 @@ from __future__ import annotations
 
 from contextlib import asynccontextmanager
 
+from ai_core.db import create_all
+from ai_core.modules_meta import ModuleStatus, module_status
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-
-from core.db import create_all
-from core.modules_meta import ModuleStatus, module_status
 
 from .router import router
 

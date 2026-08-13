@@ -5,9 +5,9 @@
  * backend's OpenAPI schema at /openapi.json is the arbiter.
  */
 
-import type { RenderedClaim } from "@ai/core";
+import type { DegradedFeature, RenderedClaim } from "@ai/core";
 
-export type { RenderedClaim };
+export type { DegradedFeature, RenderedClaim };
 
 export type BlockKind =
   | "products"
@@ -114,6 +114,8 @@ export interface CompanyPage {
   assembled_at: string;
   data_sufficiency: DataSufficiency;
   report_count: number;
+  /** Features switched off because an upstream module isn't running. */
+  degraded: DegradedFeature[];
 }
 
 export interface SubmittedRoundIn {

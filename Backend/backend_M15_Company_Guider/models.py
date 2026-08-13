@@ -13,6 +13,7 @@ import uuid
 from datetime import UTC, date, datetime
 from enum import StrEnum
 
+from ai_core.dependencies import DegradedFeature
 from pydantic import BaseModel
 from pydantic import Field as PydanticField
 from sqlalchemy import JSON, Column
@@ -465,3 +466,10 @@ class CompanyPage(BaseModel):
     assembled_at: datetime = PydanticField(default_factory=_utcnow)
     data_sufficiency: DataSufficiency = DataSufficiency.none
     report_count: int = 0
+
+    #: Features switched off because an upstream module is not running.
+    #:
+    #: Never an empty gap in the UI: the page names what is missing and which
+    #: module it needs. A missing dependency narrows the SCOPE of the page,
+    #: never its quality, and never silently (§10, Rule 2).
+    degraded: list[DegradedFeature] = PydanticField(default_factory=list)

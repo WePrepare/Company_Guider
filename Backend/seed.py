@@ -15,6 +15,7 @@ import sys
 import uuid
 from datetime import UTC, date, datetime, timedelta
 
+from ai_core.db import engine
 from sqlmodel import Session, SQLModel, select
 
 from backend_M15_Company_Guider import service
@@ -35,7 +36,6 @@ from backend_M15_Company_Guider.models import (
     TalkingPoint,
 )
 from backend_M15_Company_Guider.trust import ttl_days_for
-from core.db import engine
 
 NOW = datetime.now(UTC)
 

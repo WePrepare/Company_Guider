@@ -1,20 +1,18 @@
 {
-  "name": "ai-interviewer-frontend",
+  "name": "company-guider-frontend",
   "private": true,
   "version": "0.1.0",
   "type": "module",
   "workspaces": [
-    "core",
-    "shell",
     "frontend_*"
   ],
   "scripts": {
-    "dev": "npm run dev --workspace shell",
-    "dev:m15": "npm run dev --workspace @ai/m15-company-guider",
+    "dev": "npm run dev --workspace @ai/m15-company-guider",
     "build": "npm run build --workspaces --if-present",
     "typecheck": "tsc --noEmit -p tsconfig.base.json"
   },
   "dependencies": {
+    "@ai/core": "github:MNEMOS-PREP/Platform_Core#v0.1.0",
     "@tanstack/react-query": "^5.62.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",

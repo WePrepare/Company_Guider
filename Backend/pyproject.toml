@@ -11,6 +11,10 @@ dependencies = [
     "fastapi>=0.115",
     "sqlmodel>=0.0.22",
     "uvicorn[standard]>=0.30",
+    # Shared platform foundation. PINNED BY TAG on purpose: tracking main is
+    # how you get a surprise breakage on a Tuesday. Bump deliberately, run the
+    # tests, commit the bump.
+    "ai-core @ git+https://github.com/MNEMOS-PREP/Platform_Core@v0.1.0#subdirectory=python",
 ]
 
 [project.optional-dependencies]
@@ -21,10 +25,8 @@ dev = [
 ]
 
 [tool.setuptools.packages.find]
-# Flat layout: `core` is the shared wiring, `gateway` mounts everything, and
-# each `backend_MNN_*` is one module. Without this, setuptools cannot
-# disambiguate them.
-include = ["core*", "gateway*", "backend_*"]
+# This repo holds ONE module. Shared wiring comes from the `ai-core` package.
+include = ["backend_*"]
 namespaces = false
 
 [tool.ruff]
@@ -41,10 +43,6 @@ select = ["E", "F", "I", "B", "UP"]
 # `Depends(...)` / `Query(...)` in argument defaults is the canonical FastAPI
 # idiom, not the mutable-default bug B008 exists to catch.
 "**/router.py" = ["B008"]
-# The module registry is a column-aligned data table. Alignment is the whole
-# readability win; wrapping 19 rows across 130 lines would lose it to satisfy a
-# line limit that exists for prose and logic, not tables.
-"core/modules_meta.py" = ["E501"]
 
 [tool.pytest.ini_options]
 pythonpath = ["."]

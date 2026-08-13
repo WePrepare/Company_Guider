@@ -20,6 +20,8 @@ from collections import Counter, defaultdict
 from collections.abc import Mapping, Sequence
 from datetime import UTC, datetime
 
+from ai_core.dependencies import DegradedFeature
+
 from .models import (
     BlockKind,
     Claim,
@@ -317,9 +319,15 @@ def assemble_page(
     campus: str = "",
     candidate_id: uuid.UUID | None = None,
     candidate_theta: Mapping[str, float] | None = None,
+    degraded: Sequence[DegradedFeature] = (),
     now: datetime | None = None,
 ) -> CompanyPage:
-    """Assemble the living company page (§6.1)."""
+    """Assemble the living company page (§6.1).
+
+    `degraded` lists features switched off because an upstream module is down.
+    It rides on the page so the UI can say what is missing rather than render
+    an unexplained gap.
+    """
     now = now or datetime.now(UTC)
     rounds_by_submission = rounds_by_submission or {}
 
@@ -345,4 +353,5 @@ def assemble_page(
         assembled_at=now,
         data_sufficiency=data_sufficiency_for(report_count),
         report_count=report_count,
+        degraded=list(degraded),
     )

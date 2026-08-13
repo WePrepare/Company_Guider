@@ -8,12 +8,14 @@ V1 endpoints only. `/readiness` and `/diff` are V2 (FR-15.26, FR-15.29).
 from __future__ import annotations
 
 import uuid
+from functools import lru_cache
+from pathlib import Path
 
+from ai_core.db import get_session
+from ai_core.dependencies import DependencyRegistry, DependencyStatus
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from pydantic import BaseModel
 from sqlmodel import Session, select
-
-from core.db import get_session
 
 from . import service
 from .models import (
@@ -28,6 +30,23 @@ from .models import (
 )
 
 router = APIRouter(prefix="/v1", tags=["M15 Company Guider"])
+
+#: Repo root, where module.json lives.
+_MANIFEST = Path(__file__).resolve().parents[2] / "module.json"
+
+
+@lru_cache(maxsize=1)
+def dependency_registry() -> DependencyRegistry:
+    """Upstreams this module can use, from module.json.
+
+    Built once and cached; probe results have their own short TTL, so a
+    teammate starting M04 mid-session sees the preparation block appear
+    without a restart. A missing manifest is not fatal — the module runs with
+    no declared dependencies rather than refusing to boot.
+    """
+    if not _MANIFEST.exists():
+        return DependencyRegistry()
+    return DependencyRegistry.from_manifest(_MANIFEST)
 
 
 class SubmissionAccepted(BaseModel):
@@ -72,19 +91,58 @@ def get_page(
     for_candidate: uuid.UUID | None = None,
     session: Session = Depends(get_session),
 ) -> CompanyPage:
-    # candidate_theta comes from M4 (Skill Graph Memory). Until M4 exists the
-    # preparation block is omitted rather than faked — see §10's failure table.
+    deps = dependency_registry()
+
+    # candidate_theta comes from M04 (Skill Graph Memory). When M04 is not
+    # running we pass None: the preparation block is omitted rather than faked,
+    # and `page.degraded` tells the student which module it needed (§10).
+    candidate_theta = None
+    if for_candidate is not None and deps.is_available("M04"):
+        candidate_theta = _fetch_candidate_theta(for_candidate)
+
     page = service.get_company_page(
         session,
         company_id,
         variant_id=variant,
         campus=campus,
         candidate_id=for_candidate,
-        candidate_theta=None,
+        candidate_theta=candidate_theta,
+        deps=deps,
     )
     if page is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "company not found")
     return page
+
+
+def _fetch_candidate_theta(candidate_id: uuid.UUID) -> dict[str, float] | None:
+    """Per-topic mastery from M04.
+
+    Only called when M04 has answered a health probe. Still fails soft: if the
+    call errors between the probe and now, the preparation block is omitted
+    rather than the page 500-ing. Someone else's outage must not become ours.
+    """
+    import json
+    import urllib.error
+    import urllib.request
+
+    dep = dependency_registry().get("M04")
+    if dep is None or not dep.base_url:
+        return None
+    url = f"{dep.base_url.rstrip('/')}/v1/skill-graph/theta?candidate={candidate_id}"
+    try:
+        with urllib.request.urlopen(url, timeout=2.0) as response:
+            return json.loads(response.read()).get("per_topic")
+    except (urllib.error.URLError, TimeoutError, OSError, ValueError):
+        return None
+
+
+@router.get("/deps", response_model=list[DependencyStatus], tags=["meta"])
+def dependency_health() -> list[DependencyStatus]:
+    """Which upstream modules are up, and what breaks when they are not.
+
+    Answers "why is this page thin?" in one request instead of a console dig.
+    """
+    return dependency_registry().statuses(force=True)
 
 
 @router.get("/companies/{company_id}/experiences", response_model=list[RenderedExperience])

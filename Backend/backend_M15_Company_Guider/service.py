@@ -14,6 +14,7 @@ from collections import defaultdict
 from collections.abc import Mapping, Sequence
 from datetime import UTC, datetime
 
+from ai_core.dependencies import DependencyRegistry
 from sqlmodel import Session, select
 
 from . import assembly, verification
@@ -276,6 +277,7 @@ def get_company_page(
     campus: str = "",
     candidate_id: uuid.UUID | None = None,
     candidate_theta: Mapping[str, float] | None = None,
+    deps: DependencyRegistry | None = None,
     now: datetime | None = None,
 ) -> CompanyPage | None:
     company = session.get(Company, company_id)
@@ -304,6 +306,7 @@ def get_company_page(
         campus=campus,
         candidate_id=candidate_id,
         candidate_theta=candidate_theta,
+        degraded=deps.degraded() if deps else (),
         now=now,
     )
 

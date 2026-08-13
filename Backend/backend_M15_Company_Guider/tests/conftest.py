@@ -7,6 +7,7 @@ from collections.abc import Iterator
 from datetime import UTC, date, datetime, timedelta
 
 import pytest
+from ai_core.db import get_session
 from fastapi.testclient import TestClient
 from sqlalchemy.pool import StaticPool
 from sqlmodel import Session, SQLModel, create_engine
@@ -20,7 +21,6 @@ from backend_M15_Company_Guider.models import (
     SourceType,
     Stance,
 )
-from core.db import get_session
 
 
 @pytest.fixture(name="engine")
@@ -42,7 +42,9 @@ def session_fixture(engine) -> Iterator[Session]:
 
 @pytest.fixture(name="client")
 def client_fixture(session: Session) -> Iterator[TestClient]:
-    from gateway.main import app
+    # This repo holds one module, so its standalone app IS the app under
+    # test. The platform gateway lives in a separate repo.
+    from backend_M15_Company_Guider.app import app
 
     app.dependency_overrides[get_session] = lambda: session
     with TestClient(app) as client:

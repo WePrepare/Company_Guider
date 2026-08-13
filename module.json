@@ -1,0 +1,60 @@
+{
+  "module": "M15",
+  "name": "Company Guider",
+  "spec": "plan_in_depth/M15_Company_Guider.md",
+  "repo": "https://github.com/MNEMOS-PREP/Company_Guider",
+  "owner": "E3",
+  "phase": "3",
+  "ports": {
+    "backend": 8115,
+    "frontend": 5215
+  },
+  "core": {
+    "repo": "https://github.com/MNEMOS-PREP/Platform_Core",
+    "version": "v0.1.0"
+  },
+
+  "_comment_depends_on": [
+    "Nothing here is required to START. Every upstream is optional at runtime,",
+    "and its absence removes a FEATURE, never the page and never silently.",
+    "`on_missing` is shown to a student: write a sentence they can act on.",
+    "Keep `required` false unless the module genuinely cannot do its job -",
+    "marking one required turns someone else's outage into yours.",
+    "Override any base_url without editing this file: M04_BASE_URL=http://..."
+  ],
+  "depends_on": [
+    {
+      "module": "M04",
+      "name": "Skill Graph & MNEMOS Memory",
+      "repo": "https://github.com/MNEMOS-PREP/Skill_Graph_Memory",
+      "reason": "candidate theta per topic, to compare against this drive's observed bar",
+      "on_missing": "Your preparation — needs M04 Skill Graph to compare you against this drive's bar. Everything else on the page is unaffected.",
+      "base_url": "http://127.0.0.1:8104",
+      "health_path": "/health",
+      "required": false
+    },
+    {
+      "module": "M02",
+      "name": "JD Parser & Coverage Planner",
+      "repo": "https://github.com/MNEMOS-PREP/JD_Parser",
+      "reason": "role archetype and coverage plan for drive-variant matching",
+      "on_missing": "Role matching — needs M02 JD Parser. We fall back to the labels students reported themselves, which are usually enough.",
+      "base_url": "http://127.0.0.1:8102",
+      "health_path": "/health",
+      "required": false
+    }
+  ],
+
+  "_comment_feeds": [
+    "These consume M15. They are NOT dependencies - M15 never calls them - but",
+    "GET /v1/companies/{id}/page is a contract five modules read. Additive",
+    "changes are safe; renaming or removing a field breaks all of them."
+  ],
+  "feeds": [
+    { "module": "M02", "takes": "observed round structure and difficulty" },
+    { "module": "M05", "takes": "real reported questions, highest-realism bank source" },
+    { "module": "M06", "takes": "company-format mock configuration" },
+    { "module": "M10", "takes": "reported aptitude cutoffs" },
+    { "module": "M16", "takes": "target-company bars for the study plan" }
+  ]
+}

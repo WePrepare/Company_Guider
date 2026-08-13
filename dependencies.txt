@@ -1,0 +1,119 @@
+===============================================================================
+  M15 — COMPANY GUIDER · DEPENDENCIES
+  Repo: https://github.com/MNEMOS-PREP/Company_Guider
+  Spec: plan_in_depth/M15_Company_Guider.md
+  Last updated: 2026-08-13
+===============================================================================
+
+This repo holds ONE module. It clones, installs and runs on its own — you do
+not need the other 18 to work on it.
+
+The machine-readable version of this file is `module.json`. The backend reads
+it at startup to probe upstreams; if you edit one, edit both.
+
+
+WHAT THIS MODULE NEEDS (upstream)
+-------------------------------------------------------------------------------
+Nothing here is required to START. Every upstream is optional at runtime, and
+its absence removes a FEATURE — never the page, and never silently.
+
+  MODULE  WHAT WE USE IT FOR              IF MISSING
+  ------  -----------------------------   ---------------------------------
+  M04     candidate theta per topic       "Your preparation" is omitted and
+          (Skill Graph & MNEMOS Memory)   says why. Company facts unaffected.
+                                          Repo: .../Skill_Graph_Memory
+                                          Health: GET :8104/health
+
+  M02     role archetype + coverage plan  Drive-variant role matching falls
+          (JD Parser)                     back to the corpus's own labels.
+                                          Repo: .../JD_Parser
+                                          Health: GET :8102/health
+
+This is the platform's Rule 2 applied to services rather than to students:
+**a missing input narrows the scope of what we show, never the quality.** We
+say "not measured", never zero, and never a fabricated stand-in.
+
+
+WHAT THIS MODULE FEEDS (downstream)
+-------------------------------------------------------------------------------
+These consume M15. They are NOT dependencies — M15 never calls them — but if
+you change a response shape, these are who you break.
+
+  MODULE  WHAT THEY TAKE FROM US
+  ------  ----------------------------------------------------------------
+  M02     observed round structure and difficulty, to sharpen a JD's plan
+  M05     real reported questions, as the highest-realism bank source
+  M06     company-format mock configuration
+  M10     reported aptitude cutoffs
+  M16     target-company bars for the study plan
+
+Contract: `GET /v1/companies/{id}/page` is the stable surface. Additive changes
+are safe; removing or renaming a field is a breaking change for five modules.
+
+
+SHARED PLATFORM CODE  —  a versioned dependency, not a copy
+-------------------------------------------------------------------------------
+    https://github.com/MNEMOS-PREP/Platform_Core   (public)   pinned at v0.1.0
+
+  Frontend   "@ai/core": "github:MNEMOS-PREP/Platform_Core#v0.1.0"
+  Backend    ai-core @ git+https://github.com/MNEMOS-PREP/Platform_Core@v0.1.0#subdirectory=python
+
+**The provenance components are a platform contract, not module code.**
+`SourceChip`, `CommunityTray`, `ContestedFact`, `StaleBadge` and
+`CompanySaysVsStudentsReport` define what a sourced fact looks like everywhere.
+Copied into nineteen repos they would drift, and "every fact shows its source"
+would stop being true in whichever repo fell behind — while that repo's own
+tests kept passing. One package, one definition.
+
+Platform_Core also supplies `ai_core.dependencies` (the probing below) and the
+`DependencyAlert` / `DegradedSection` components that render it.
+
+**Pinned by tag on purpose.** Tracking `main` is how you get a surprise
+breakage on a Tuesday. Upgrading is deliberate: bump the tag, run the tests,
+commit the bump. This module keeps working on the old version until you choose
+to move — which is the answer to "nineteen repos each with its own version".
+Versions diverging is fine; they diverge on YOUR schedule.
+
+Platform_Core is public, so no SSH key or token is needed to install it. The
+module repos stay private.
+
+
+HOW A MISSING MODULE BEHAVES
+-------------------------------------------------------------------------------
+Declared in `module.json`, probed at request time, cached ~30s.
+
+    GET /v1/deps          which upstreams are up, and what breaks if not
+    page.degraded         rides on every company page for the UI banner
+
+The UI shows a banner above the fold naming the missing module, and replaces
+the affected section with an explanation rather than leaving a gap. A student
+learns "this needs M04, which isn't running" instead of meeting an empty box
+and concluding the product is broken.
+
+Point at a running instance without editing the manifest:
+
+    set M04_BASE_URL=http://127.0.0.1:8104
+
+
+EXTERNAL DEPENDENCIES
+-------------------------------------------------------------------------------
+  Backend    Backend/pyproject.toml, pinned in Backend/requirements.txt
+             fastapi · sqlmodel · uvicorn · pytest · httpx · ruff
+             Python >= 3.11
+
+  Frontend   Frontend/package.json, pinned in Frontend/package-lock.json
+             react 19 · react-router 7 · @tanstack/react-query 5
+             tailwind 4 · vite 6 · typescript 5
+             Node >= 20
+
+  Database   SQLite by default (zero setup). Set DATABASE_URL for Postgres;
+             master plan §20 specifies Postgres + pgvector for real use.
+
+
+RUNNING WITHOUT ANY OTHER MODULE
+-------------------------------------------------------------------------------
+    start.bat                      API :8115  ·  web :5215
+    cd Backend  && .venv\Scripts\python seed.py
+
+Everything works. The preparation block reports that it needs M04 — which is
+the point: the page tells you what is missing rather than pretending.

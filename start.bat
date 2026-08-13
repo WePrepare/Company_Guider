@@ -3,12 +3,14 @@ setlocal EnableDelayedExpansion
 cd /d "%~dp0"
 
 REM ============================================================
-REM  AI Interviewer - dev launcher
+REM  M15 Company Guider - dev launcher
+REM
+REM  This repo holds ONE module. It runs on its own reserved
+REM  ports (PORTS.txt): API 8115, web 5215.
 REM
 REM  Opens one window per service, then stays here as the control
-REM  window. Answering Y at the prompt closes every window this
-REM  script opened; answering N leaves them running and exits
-REM  only this one.
+REM  window. Y closes every window it opened; N leaves them
+REM  running and exits only this one.
 REM
 REM  Two implementation notes, both learned the hard way:
 REM
@@ -22,27 +24,20 @@ REM  2. The launch calls live in :subroutines, not inside
 REM     `if defined X ( ... )` blocks. The PowerShell expression
 REM     contains parentheses, which would close the IF block early.
 REM
-REM  Usage:  start.bat          launch the gateway + shell
-REM          start.bat m15      launch M15 alone (:8115 + :5215)
+REM  Usage:  start.bat          launch M15
 REM          start.bat check    verify prerequisites, launch nothing
 REM ============================================================
 
-set "API_PORT=8000"
-set "WEB_PORT=5173"
+set "API_PORT=8115"
+set "WEB_PORT=5215"
 set "BACKEND_PID="
 set "FRONTEND_PID="
-set "MODE=full"
-if /i "%~1"=="check" set "MODE=check"
-if /i "%~1"=="m15"   set "MODE=m15"
-
-if /i "%MODE%"=="m15" (
-    set "API_PORT=8115"
-    set "WEB_PORT=5215"
-)
+set "CHECK_ONLY="
+if /i "%~1"=="check" set "CHECK_ONLY=1"
 
 echo.
 echo  ==========================================================
-echo   AI Interviewer - development environment
+echo   M15 - Company Guider
 echo  ==========================================================
 echo.
 
@@ -82,17 +77,17 @@ if defined BACKEND_OK (
 )
 
 echo.
+echo   Upstream modules are OPTIONAL. If M04 or M02 are not running,
+echo   the page says which feature is unavailable and why - see
+echo   dependencies.txt. Nothing here fails because they are down.
+echo.
 
 if not defined BACKEND_OK if not defined FRONTEND_OK goto NOTHING_TO_RUN
-if /i "%MODE%"=="check" goto CHECK_DONE
+if defined CHECK_ONLY goto CHECK_DONE
 
 REM ---------- launch ------------------------------------------
 
-if /i "%MODE%"=="m15" (
-    echo   Starting M15 Company Guider alone...
-) else (
-    echo   Starting the full stack...
-)
+echo   Starting M15...
 echo.
 
 if defined BACKEND_OK  call :LAUNCH_BACKEND
@@ -153,28 +148,19 @@ REM  Subroutines
 REM ============================================================
 
 :LAUNCH_BACKEND
-if /i "%MODE%"=="m15" (
-    set "APP=backend_M15_Company_Guider.app:app"
-) else (
-    set "APP=gateway.main:app"
-)
-set "PSCMD=$p = Start-Process cmd.exe -ArgumentList '/k','.venv\Scripts\python.exe -m uvicorn !APP! --reload --port %API_PORT%' -WorkingDirectory '%CD%\Backend' -PassThru; $p.Id"
+set "PSCMD=$p = Start-Process cmd.exe -ArgumentList '/k','.venv\Scripts\python.exe -m uvicorn backend_M15_Company_Guider.app:app --reload --port %API_PORT%' -WorkingDirectory '%CD%\Backend' -PassThru; $p.Id"
 for /f "usebackq delims=" %%i in (`powershell -NoProfile -ExecutionPolicy Bypass -Command "!PSCMD!"`) do set "BACKEND_PID=%%i"
 if defined BACKEND_PID (
     echo     API          http://127.0.0.1:%API_PORT%      [pid !BACKEND_PID!]
     echo     API docs     http://127.0.0.1:%API_PORT%/docs
+    echo     upstreams    http://127.0.0.1:%API_PORT%/v1/deps
 ) else (
     echo     backend      FAILED to launch
 )
 exit /b 0
 
 :LAUNCH_FRONTEND
-if /i "%MODE%"=="m15" (
-    set "NPMCMD=npm run dev --workspace @ai/m15-company-guider"
-) else (
-    set "NPMCMD=npm run dev"
-)
-set "PSCMD=$p = Start-Process cmd.exe -ArgumentList '/k','!NPMCMD!' -WorkingDirectory '%CD%\Frontend' -PassThru; $p.Id"
+set "PSCMD=$p = Start-Process cmd.exe -ArgumentList '/k','npm run dev' -WorkingDirectory '%CD%\Frontend' -PassThru; $p.Id"
 for /f "usebackq delims=" %%i in (`powershell -NoProfile -ExecutionPolicy Bypass -Command "!PSCMD!"`) do set "FRONTEND_PID=%%i"
 if defined FRONTEND_PID (
     echo     web          http://localhost:%WEB_PORT%      [pid !FRONTEND_PID!]

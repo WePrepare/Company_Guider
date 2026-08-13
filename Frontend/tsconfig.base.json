@@ -17,14 +17,7 @@
     "noUnusedLocals": true,
     "noUnusedParameters": true,
     "noFallthroughCasesInSwitch": true,
-    "verbatimModuleSyntax": true,
-
-    "baseUrl": ".",
-    "paths": {
-      "@ai/core": ["./core/src/index.ts"],
-      "@ai/core/styles.css": ["./core/src/styles.css"],
-      "@ai/m15-company-guider": ["./frontend_M15_Company_Guider/src/index.ts"]
-    }
+    "verbatimModuleSyntax": true
   },
-  "include": ["core/src", "shell/src", "frontend_*/src"]
+  "include": ["frontend_*/src"]
 }

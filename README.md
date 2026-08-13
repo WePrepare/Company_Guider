@@ -1,7 +1,11 @@
-# AI Interviewer
+# M15 — Company Guider
 
-Placement preparation built on one rule: **if we cannot show you where a fact
-came from, we do not show you the fact.**
+Part of the [AI Interviewer](https://github.com/MNEMOS-PREP) platform. **This
+repo holds one module.** It clones, installs and runs on its own — you do not
+need the other eighteen to work on it.
+
+Built on one rule: **if we cannot show you where a fact came from, we do not
+show you the fact.**
 
 Three days before a drive a student wants to know what the company actually
 asks, how many rounds, what the cutoff is, and whether they are ready. Today
@@ -17,12 +21,8 @@ start.bat
 ```
 
 Opens the API and the web app in their own windows and stays as the control
-window; answer **Y** to close everything it opened, **N** to leave it running.
-
-```bat
-start.bat m15      :: run M15 alone (API :8115, web :5215)
-start.bat check    :: verify prerequisites, launch nothing
-```
+window; **Y** closes everything it opened, **N** leaves it running.
+`start.bat check` verifies prerequisites without launching.
 
 First time, or any time pages look empty:
 
@@ -31,74 +31,116 @@ cd Backend
 .venv\Scripts\python seed.py
 ```
 
-Then open **http://localhost:5173**.
+Then open **http://localhost:5215**.
 
 | | |
 |---|---|
-| Web app | http://localhost:5173 |
-| API | http://127.0.0.1:8000 |
-| API docs | http://127.0.0.1:8000/docs |
-| What's built | http://127.0.0.1:8000/v1/modules |
+| Web | http://localhost:5215 |
+| API | http://127.0.0.1:8115 |
+| API docs | http://127.0.0.1:8115/docs |
+| Upstream health | http://127.0.0.1:8115/v1/deps |
 
-Ports are allocated in [`PORTS.txt`](PORTS.txt) — take one from there rather
-than picking your own.
+Ports come from [`PORTS.txt`](PORTS.txt) — every module has a reserved pair.
+
+### From scratch
+
+```bat
+cd Backend
+python -m venv .venv
+.venv\Scripts\python -m pip install -e ".[dev]"
+.venv\Scripts\python seed.py
+
+cd ..\Frontend
+npm install
+```
+
+---
+
+## Missing modules degrade, they don't break
+
+M15 can use **M04** (skill graph) and **M02** (JD parser). Neither is required.
+When one is down, the page still renders — the feature that needed it is
+switched off and the page **says which module it needed**:
+
+```
+⚠ One part of this page is unavailable
+  Your preparation — needs M04 Skill Graph & MNEMOS Memory, which isn't running.
+```
+
+That's Rule 2 applied to services rather than to students: **a missing
+dependency narrows the SCOPE of what we show, never the quality, and never
+silently.** An empty box teaches a student the product is broken; a sentence
+teaches them one piece is unavailable and the rest is trustworthy.
+
+Declared in [`module.json`](module.json), explained in
+[`dependencies.txt`](dependencies.txt), probed at request time. Check any time:
+
+```bash
+curl http://127.0.0.1:8115/v1/deps
+```
+
+Point at a running instance without editing anything:
+
+```bat
+set M04_BASE_URL=http://127.0.0.1:8104
+```
+
+---
+
+## Shared code is a dependency, not a copy
+
+```
+@ai/core   github:MNEMOS-PREP/Platform_Core#v0.1.0
+ai-core    git+https://github.com/MNEMOS-PREP/Platform_Core@v0.1.0#subdirectory=python
+```
+
+[Platform_Core](https://github.com/MNEMOS-PREP/Platform_Core) (public) holds the
+provenance components, the dependency machinery, DB wiring and the module
+registry. **Pinned by tag on purpose** — this module keeps working on v0.1.0
+until you deliberately bump it, run the tests, and commit the bump. Nineteen
+repos on different versions is fine; they move on *your* schedule, not on
+someone else's merge.
+
+The provenance components in particular are a platform contract, not module
+code. Nineteen copies would drift, and "every fact shows its source" would
+quietly stop being true in whichever repo fell behind.
 
 ---
 
 ## Layout
 
-One folder per module in each tree, with the **same name everywhere**:
-
 ```
-plan_in_depth/M15_Company_Guider.md        the spec — source of truth
-sys_design/M15_Company_Guider/             design docs
-Backend/backend_M15_Company_Guider/        the API
-Frontend/frontend_M15_Company_Guider/      the UI
-```
+plan_in_depth/M15_Company_Guider.md   the spec — source of truth
+module.json                           dependencies, machine-readable
+dependencies.txt                      dependencies, for humans
 
-```
-Backend/
-  core/                        shared: settings, db session, module registry
-  gateway/                     mounts all 19 module routers on :8000
-  backend_MNN_*/               one package per module
-    app.py                       runs this module alone on its reserved port
-    router.py models.py service.py tests/
-  seed.py  pyproject.toml
+Backend/backend_M15_Company_Guider/
+  app.py          runs this module on :8115
+  router.py       §7 API surface
+  models.py       §5 data contracts
+  trust.py        §6.2 source × block trust, §6.3 TTLs
+  verification.py §6.4 promotion rule
+  submissions.py  §6.7 the submission pipeline
+  assembly.py     §6.5/§6.6 page assembly, talking points
+  service.py      orchestration over the database
+  tests/          98 tests, 13 of them release gates
 
-Frontend/                      npm workspaces — ONE install for everything
-  core/                        shared UI, incl. the provenance components
-  shell/                       the student's app on :5173, mounts every module
-  frontend_MNN_*/              one app per module, runs alone on its port
+Frontend/frontend_M15_Company_Guider/
+  src/components/ the three screens
+  src/routes.tsx  mounted here, or by the platform shell
 ```
 
-**Each module runs two ways and behaves identically either way.** Alone on its
-reserved port while you work on it, or mounted into the gateway and shell that
-students use. The standalone entrypoints only add the providers the
-gateway/shell would otherwise own — there is no separate build.
-
-Shared code lives in `Backend/core` and `Frontend/core` so nineteen copies of
-it cannot drift apart. That matters most for the provenance components: if each
-module owned a copy of "how a sourced fact looks", the guarantee would quietly
-die.
+Everything except `service.py` and `router.py` is pure logic over in-memory
+objects, so the rules test without a database.
 
 ---
 
-## Status
-
-**M15 Company Guider is built end to end.** Everything else is specified, has a
-package and a route, and reports honestly that it is not implemented yet.
-
-| | |
-|---|---|
-| Backend tests | 91 passing, 13 of them release gates |
-| Frontend | 2 apps building, typechecked |
-| Modules mounted | 19 |
-| Modules implemented | 1 (M15) |
+## Checks
 
 ```bat
 cd Backend
-.venv\Scripts\python -m pytest -q          :: all tests
-.venv\Scripts\python -m pytest -m gate -q  :: release-blocking gates only
+.venv\Scripts\python -m pytest -q          :: 98 tests
+.venv\Scripts\python -m pytest -m gate -q  :: 13 release gates
 .venv\Scripts\python -m ruff check .
 
 cd ..\Frontend
@@ -106,40 +148,29 @@ npm run build
 npx tsc --noEmit -p tsconfig.base.json
 ```
 
+The gates encode the module's core contract. Any failure is a P0:
+
+| Gate | Asserts |
+|---|---|
+| AC-15.5 | No model-authored text in a fact block — **0** |
+| AC-15.6 | Talking points with a stale grounding claim — **0** |
+| AC-15.7 | `company_stated` claims styled as confirmed — **0** |
+| AC-15.4 | One-source facts outside the community tray — **0** |
+| AC-15.1 | Rendered facts with a resolvable source + date — **100%** |
+
 ---
 
-## The three rules
-
-Every module obeys these. They are in `plan_in_depth/README.md` and they are
-not negotiable.
+## The rules this module keeps
 
 1. **The user is never confused about what is happening.** Every wait has a
-   name and an honest estimate. Never a bare spinner.
-2. **A missing input is never a low score.** No camera, no mic, no GitHub —
-   that narrows the *scope* of what we measure, never the *score*. The report
-   says "not measured", never `0`.
-3. **Every number the user sees traces to something they said or did.** If you
-   cannot show the evidence, show qualitative feedback instead.
+   name. Never a bare spinner.
+2. **A missing input is never a low score.** No camera, no mic, no upstream
+   module — that narrows the *scope*, never the *score*. We say "not
+   measured", never `0`.
+3. **Every number traces to something the student said or did.** If you cannot
+   show the evidence, show qualitative feedback instead.
+4. **Official company material is authoritative about what the company *says*,
+   not about whether it is true.** It renders as "Company says", beside what
+   students report, and can never be marked confirmed.
 
-M15 adds a fourth that the rest of the platform inherits: **official company
-material is authoritative about what the company *says*, not about whether it
-is true.** It renders as "Company says", beside what students actually report,
-and it can never be marked confirmed.
-
----
-
-## Adding a module
-
-1. Read its spec in `plan_in_depth/`.
-2. Fill in `Backend/backend_<Module>/` — `models.py` (§5), `service.py` (§6),
-   `router.py` (§7), `tests/` (§12). The router is already mounted, and
-   `app.py` already runs it standalone.
-3. Create `Frontend/frontend_<Module>/` by copying M15's `package.json`,
-   `vite.config.ts`, `tsconfig.json` and `index.html`, changing the name and
-   port. It is picked up by the `frontend_*` workspace glob automatically.
-4. Add its routes to `Frontend/shell/src/App.tsx`.
-5. Flip `implemented=True` in `Backend/core/modules_meta.py` and `live: true`
-   in `Frontend/core/src/lib/modules.ts`.
-
-If a behaviour is not in the spec, change the spec first. The plan documents
-are the source of truth; the code is their implementation.
+If a behaviour is not in the spec, change the spec first.

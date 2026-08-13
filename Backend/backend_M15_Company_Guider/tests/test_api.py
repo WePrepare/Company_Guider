@@ -302,30 +302,16 @@ def test_http_delete_submission(client, company):
 def test_http_health(client):
     body = client.get("/health").json()
     assert body["status"] == "ok"
-    assert body["modules_mounted"] == 19
+    assert body["module"] == "M15"
 
 
-def test_http_module_registry_is_honest_about_what_is_built(client):
+def test_http_status_reports_this_module_as_implemented(client):
     """A caller must be able to tell "not built yet" from "broken"."""
-    modules = client.get("/v1/modules").json()
-    assert len(modules) == 19
-
-    built = [m for m in modules if m["implemented"]]
-    assert [m["id"] for m in built] == ["M15"]
-
-    for m in modules:
-        assert m["spec"].startswith("plan_in_depth/")
-        assert 8101 <= m["reserved_port"] <= 8119
-
-
-def test_http_unbuilt_module_reports_status_rather_than_404(client):
-    """Every module answers, even the ones that do nothing yet."""
-    response = client.get("/v1/counselor/status")
-    assert response.status_code == 200
-    body = response.json()
-    assert body["id"] == "M16"
-    assert body["implemented"] is False
-    assert "Not implemented yet" in body["detail"]
+    body = client.get("/status").json()
+    assert body["id"] == "M15"
+    assert body["implemented"] is True
+    assert body["spec"] == "plan_in_depth/M15_Company_Guider.md"
+    assert body["reserved_port"] == 8115
 
 
 @pytest.mark.parametrize("path", ["experiences", "ratings", "talking-points"])

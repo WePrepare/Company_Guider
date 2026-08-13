@@ -8,7 +8,7 @@
 
 import { Link, useParams } from "react-router-dom";
 
-import { Card, ErrorNote, Layout, Spinner } from "@ai/core";
+import { Card, DegradedSection, DependencyAlert, ErrorNote, Layout, Spinner } from "@ai/core";
 import {
   ClaimRow,
   CommunityTray,
@@ -74,6 +74,11 @@ export function CompanyPageView() {
   const technical = page.fact_blocks.technical?.claims ?? [];
   const culture = page.fact_blocks.culture?.claims ?? [];
 
+  // The preparation block needs M04's skill graph. If M04 is the reason it is
+  // absent, say so; if it is absent because the corpus is thin, that is a
+  // different message and not a dependency problem.
+  const preparationBlockedBy = page.degraded.find((d) => d.needs_module === "M04");
+
   return (
     <Layout>
       <header className="flex flex-wrap items-baseline justify-between gap-2">
@@ -93,6 +98,16 @@ export function CompanyPageView() {
           I gave this drive
         </Link>
       </header>
+
+      {/* ---------- missing upstream modules ----------
+          Above the fold on purpose: if part of this page is switched off, the
+          student should learn that before they read the rest, not discover a
+          gap and assume the product is broken. */}
+      {page.degraded.length > 0 && (
+        <div className="mt-4">
+          <DependencyAlert degraded={page.degraded} />
+        </div>
+      )}
 
       {/* ---------- START HERE ---------- */}
       {page.start_here && (
@@ -272,8 +287,16 @@ export function CompanyPageView() {
         </div>
       )}
 
-      {/* ---------- preparation ---------- */}
+      {/* ---------- preparation ----------
+          When M04 is down we render DegradedSection IN PLACE of this block,
+          never an empty card next to it: a gap with no explanation is exactly
+          the failure this is meant to prevent. */}
       <div className="mt-4">
+        {!page.preparation && preparationBlockedBy ? (
+          <DegradedSection title="Your preparation" icon="🎯" needs={preparationBlockedBy}>
+            Everything above is from student reports and does not depend on it.
+          </DegradedSection>
+        ) : (
         <Card title="Your preparation" icon="🎯">
           {page.preparation ? (
             <>
@@ -302,13 +325,13 @@ export function CompanyPageView() {
             </>
           ) : (
             <p className="text-sm text-ink-soft">
-              Preparation view unavailable — we need your skill profile (M4) and
-              at least three reports for this drive before comparing you against
-              its bar. We would rather show nothing than a number we cannot stand
-              behind.
+              Not enough reports for this drive yet — we need at least three
+              before comparing you against its bar. We would rather show nothing
+              than a number we cannot stand behind.
             </p>
           )}
         </Card>
+        )}
       </div>
 
       <p className="mt-6 text-xs text-ink-faint">

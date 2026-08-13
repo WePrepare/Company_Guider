@@ -1,3 +1,4 @@
+ai-core @ git+https://github.com/MNEMOS-PREP/Platform_Core@3d01aadd30fb79026b626e9ca01e4330d74a08e5#subdirectory=python
 annotated-doc==0.0.5
 annotated-types==0.8.0
 anyio==4.14.2
