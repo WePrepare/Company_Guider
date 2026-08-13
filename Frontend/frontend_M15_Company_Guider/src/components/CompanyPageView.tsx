@@ -8,7 +8,16 @@
 
 import { Link, useParams } from "react-router-dom";
 
-import { Card, DegradedSection, DependencyAlert, ErrorNote, Layout, Spinner } from "@ai/core";
+import {
+  Button,
+  Card,
+  DegradedSection,
+  DependencyAlert,
+  EmptyState,
+  ErrorNote,
+  Layout,
+  Spinner,
+} from "@ai/core";
 import {
   ClaimRow,
   CommunityTray,
@@ -19,6 +28,7 @@ import {
 import { relativeDays } from "@ai/core";
 import { useCompanyPage, useMarkHelpful } from "../api";
 import { BLOCK_TITLE, type BlockKind, type CompanyPage, type RenderedClaim } from "../types";
+import { M15_NAV } from "../nav";
 import { ExperienceCard } from "./ExperienceCard";
 import { TopicFrequencyBars } from "./TopicFrequencyBars";
 
@@ -59,12 +69,18 @@ export function CompanyPageView() {
   const { data, isLoading, error, refetch } = useCompanyPage(companyId, candidateId);
   const helpful = useMarkHelpful(companyId ?? "");
 
-  if (isLoading) return <Layout><Spinner label="Assembling this company's page…" /></Layout>;
+  if (isLoading)
+    return (
+      <Layout nav={M15_NAV} moduleLabel="M15 · Company Guider">
+        <Spinner label="Assembling this company's page…" />
+      </Layout>
+    );
   if (error || !data)
     return (
-      <Layout>
+      <Layout nav={M15_NAV} moduleLabel="M15 · Company Guider">
         <ErrorNote
-          message="We could not load this company. Is the backend running on port 8000?"
+          message="We couldn't load this company."
+          detail="Is the backend running on port 8115?   start.bat"
           onRetry={() => refetch()}
         />
       </Layout>
@@ -80,20 +96,34 @@ export function CompanyPageView() {
   const preparationBlockedBy = page.degraded.find((d) => d.needs_module === "M04");
 
   return (
-    <Layout>
-      <header className="flex flex-wrap items-baseline justify-between gap-2">
-        <div>
-          <h1 className="text-2xl font-semibold text-ink">{page.company_name}</h1>
-          <p className="text-sm text-ink-soft">
-            {page.report_count === 0
-              ? "No student reports yet"
-              : `${page.report_count} student ${page.report_count === 1 ? "report" : "reports"}`}
-            {page.campus && ` · ${page.campus}`} · updated {relativeDays(page.assembled_at)}
+    <Layout nav={M15_NAV} moduleLabel="M15 · Company Guider">
+      <header className="flex flex-wrap items-start justify-between gap-4">
+        <div className="min-w-0">
+          <Link to="/companies" className="text-sm text-ink-faint hover:text-brand">
+            ← all companies
+          </Link>
+          <h1 className="mt-1 text-3xl font-semibold tracking-tight text-ink">
+            {page.company_name}
+          </h1>
+          <p className="mt-1 flex flex-wrap items-center gap-x-2 text-sm text-ink-soft">
+            <span className="font-medium text-ink">
+              {page.report_count === 0
+                ? "No student reports yet"
+                : `${page.report_count} student ${page.report_count === 1 ? "report" : "reports"}`}
+            </span>
+            {page.campus && (
+              <>
+                <span aria-hidden>·</span>
+                <span>{page.campus}</span>
+              </>
+            )}
+            <span aria-hidden>·</span>
+            <span>updated {relativeDays(page.assembled_at)}</span>
           </p>
         </div>
         <Link
           to={`/companies/${companyId}/submit`}
-          className="rounded bg-brand px-3 py-1.5 text-sm font-medium text-white"
+          className="shrink-0 rounded-lg bg-brand px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-brand-hover"
         >
           I gave this drive
         </Link>
@@ -104,58 +134,64 @@ export function CompanyPageView() {
           student should learn that before they read the rest, not discover a
           gap and assume the product is broken. */}
       {page.degraded.length > 0 && (
-        <div className="mt-4">
+        <div className="mt-6">
           <DependencyAlert degraded={page.degraded} />
         </div>
       )}
 
       {/* ---------- START HERE ---------- */}
       {page.start_here && (
-        <section className="mt-4 rounded-lg border-2 border-brand bg-brand-soft/60 p-4">
-          <p className="text-xs font-semibold tracking-wide text-brand uppercase">
-            ⚡ Start here
-          </p>
-          <h2 className="mt-1 text-lg font-semibold text-ink">{page.start_here.headline}</h2>
-          <p className="mt-1 text-sm text-ink-soft">{page.start_here.detail}</p>
-          <button
-            type="button"
-            className="mt-3 rounded bg-brand px-4 py-2 text-sm font-medium text-white"
-          >
-            {page.start_here.cta_label}
-          </button>
+        <section className="mt-6 overflow-hidden rounded-xl border border-brand-line bg-brand-soft shadow-card">
+          <div className="bg-brand px-5 py-2">
+            <p className="text-2xs font-semibold tracking-[0.08em] text-white uppercase">
+              ⚡ Start here — the only section that matters at 11 p.m.
+            </p>
+          </div>
+          <div className="px-5 py-4">
+            <h2 className="text-lg font-semibold text-ink">{page.start_here.headline}</h2>
+            <p className="mt-1.5 text-sm text-ink-soft">{page.start_here.detail}</p>
+            <Button className="mt-6">{page.start_here.cta_label} →</Button>
+          </div>
         </section>
       )}
 
       {/* ---------- thin-data honesty ---------- */}
       {page.data_sufficiency === "none" && (
-        <section className="mt-4 rounded-lg border border-dashed border-line p-5">
-          <h2 className="font-semibold text-ink">We don't have much on this company yet.</h2>
-          <p className="mt-1 text-sm text-ink-soft">
-            What we'd normally show: round structure, topic frequencies, HR
-            questions, cutoffs. We would rather tell you that than invent it.
-          </p>
-          <div className="mt-3 flex flex-wrap gap-2">
-            <Link
-              to={`/companies/${companyId}/submit`}
-              className="rounded border border-line px-3 py-1.5 text-sm hover:border-brand"
-            >
-              Add your experience
-            </Link>
-            <button
-              type="button"
-              onClick={() => navigator.clipboard?.writeText(window.location.href)}
-              className="rounded border border-line px-3 py-1.5 text-sm hover:border-brand"
-            >
-              Copy link for your seniors
-            </button>
-          </div>
-        </section>
+        <div className="mt-6">
+          <EmptyState
+            icon="📭"
+            title="We don't have much on this company yet"
+            action={
+              <>
+                <Link
+                  to={`/companies/${companyId}/submit`}
+                  className="rounded-lg bg-brand px-4 py-2 text-sm font-medium text-white hover:bg-brand-hover"
+                >
+                  Add your experience
+                </Link>
+                <Button
+                  variant="secondary"
+                  onClick={() => navigator.clipboard?.writeText(window.location.href)}
+                >
+                  Copy link for your seniors
+                </Button>
+              </>
+            }
+          >
+            <p>
+              What we'd normally show: round structure, topic frequencies, HR
+              questions, cutoffs. We would rather tell you that than invent it.
+            </p>
+          </EmptyState>
+        </div>
       )}
 
       {page.data_sufficiency === "thin" && (
-        <p className="mt-4 rounded border border-reported/40 bg-reported-soft/40 p-2 text-sm text-ink-soft">
-          Only {page.report_count} report so far — treat everything below as one
-          person's experience, not the pattern.
+        <p className="mt-6 rounded-xl border border-reported-line bg-reported-soft px-4 py-3 text-sm text-ink-soft">
+          <strong className="font-medium text-ink">
+            Only {page.report_count} report so far.
+          </strong>{" "}
+          Treat everything below as one person's experience, not the pattern.
         </p>
       )}
 
@@ -165,7 +201,7 @@ export function CompanyPageView() {
         if (!block || block.claims.length === 0) return null;
         const { solid, single, contested } = splitByState(block.claims);
         return (
-          <div key={kind} className="mt-4">
+          <div key={kind} className="mt-6">
             <Card
               title={BLOCK_TITLE[kind]}
               action={
@@ -194,7 +230,7 @@ export function CompanyPageView() {
 
       {/* ---------- what they ask ---------- */}
       {technical.length > 0 && (
-        <div className="mt-4">
+        <div className="mt-6">
           <Card title="What they ask" icon="💻">
             <TopicFrequencyBars claims={technical} />
             <p className="mt-2 text-xs text-ink-faint">
@@ -207,7 +243,7 @@ export function CompanyPageView() {
 
       {/* ---------- experiences ---------- */}
       {page.experiences.length > 0 && (
-        <div className="mt-4">
+        <div className="mt-6">
           <Card title={`Student experiences (${page.experiences.length})`} icon="🎓">
             <div className="space-y-3">
               {page.experiences.map((e) => (
@@ -227,7 +263,7 @@ export function CompanyPageView() {
 
       {/* ---------- company says vs students report ---------- */}
       {(culture.length > 0 || page.ratings.length > 0) && (
-        <div className="mt-4">
+        <div className="mt-6">
           <CompanySaysVsStudentsReport
             companyClaims={culture.filter((c) => c.stance === "company_stated")}
             studentClaims={culture.filter((c) => c.stance === "fact")}
@@ -238,7 +274,7 @@ export function CompanyPageView() {
 
       {/* ---------- talking points ---------- */}
       {page.talking_points.length > 0 && (
-        <div className="mt-4">
+        <div className="mt-6">
           <Card title="What you can talk about" icon="🗣️">
             <p className="mb-2 text-xs text-ink-soft">
               Suggested framing only. Every company fact below is linked to a
@@ -265,7 +301,7 @@ export function CompanyPageView() {
 
       {/* ---------- official blocks ---------- */}
       {OFFICIAL_BLOCKS.some((k) => page.fact_blocks[k]?.claims.length) && (
-        <div className="mt-4">
+        <div className="mt-6">
           <Card title="About the company" icon="🏢">
             {OFFICIAL_BLOCKS.map((kind) => {
               const block = page.fact_blocks[kind];
@@ -291,7 +327,7 @@ export function CompanyPageView() {
           When M04 is down we render DegradedSection IN PLACE of this block,
           never an empty card next to it: a gap with no explanation is exactly
           the failure this is meant to prevent. */}
-      <div className="mt-4">
+      <div className="mt-6">
         {!page.preparation && preparationBlockedBy ? (
           <DegradedSection title="Your preparation" icon="🎯" needs={preparationBlockedBy}>
             Everything above is from student reports and does not depend on it.
