@@ -11,6 +11,11 @@ dependencies = [
     "fastapi>=0.115",
     "sqlmodel>=0.0.22",
     "uvicorn[standard]>=0.30",
+    # The one generated block in V1 (§6.6) and the official-source extractor
+    # (§6.8). Imported lazily in llm.py, so a checkout without an API key -
+    # including CI - runs and tests fine whether or not this is installed.
+    # Model tiers come from master plan §47.1 and are env-overridable.
+    "anthropic>=0.60",
     # Shared platform foundation. PINNED BY TAG on purpose: tracking main is
     # how you get a surprise breakage on a Tuesday. Bump deliberately, run the
     # tests, commit the bump.

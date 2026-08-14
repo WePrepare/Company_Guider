@@ -80,10 +80,56 @@ export interface RatingAggregate {
 
 export interface RenderedTalkingPoint {
   id: string;
+  /** Copied verbatim from a reported question claim — never model text. */
   prompt: string;
   suggested_angle: string;
   grounding_claim_ids: string[];
   likely_followups: string[];
+  /** Provenance for the QUESTION itself: "asked 7 of 8 reports". */
+  prompt_claim_id: string | null;
+  prompt_corroboration: number;
+  /**
+   * `company_stated` when every grounding claim is the company describing
+   * itself. Must render as "Company says", never with confirmed styling
+   * (AC-15.7).
+   */
+  stance: "fact" | "company_stated";
+  avoid: string | null;
+  avoid_grounding_claim_ids: string[];
+}
+
+export interface OfficialSources {
+  company_id: string;
+  official_domain: string;
+  careers_url: string | null;
+  engineering_blog_url: string | null;
+  newsroom_url: string | null;
+  life_at_url: string | null;
+  jd_urls: string[];
+  curated_by: string;
+  curated_at: string | null;
+  robots_last_checked_at: string | null;
+}
+
+export interface IngestReport {
+  company_id: string;
+  urls_attempted: number;
+  urls_fetched: number;
+  facts_extracted: number;
+  facts_validated: number;
+  claims_written: number;
+  notes: string[];
+}
+
+export interface FetchLogRow {
+  id: string;
+  domain: string;
+  url: string;
+  status: number;
+  ok: boolean;
+  reason: string;
+  bytes_read: number;
+  fetched_at: string;
 }
 
 export interface PreparationCoverage {

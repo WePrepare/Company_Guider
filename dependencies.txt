@@ -112,8 +112,17 @@ EXTERNAL DEPENDENCIES
 
 RUNNING WITHOUT ANY OTHER MODULE
 -------------------------------------------------------------------------------
-    start.bat                      API :8115  ·  web :5215
+    start_company.bat              API :8115  ·  web :5215
     cd Backend  && .venv\Scripts\python seed.py
 
 Everything works. The preparation block reports that it needs M04 — which is
 the point: the page tells you what is missing rather than pretending.
+
+    start_all.bat                  the same, plus every sibling module repo
+
+`start_all.bat` reads the `depends_on` list above, looks for each repo checked
+out beside this one (`..\Skill_Graph_Memory`, `..\JD_Parser`), and launches the
+ones it finds into the SAME terminal window — so one control tab closes all of
+them. A sibling that is not on disk is skipped silently, because that is the
+normal case and not an error. Running `start_company.bat` and then
+`start_all.bat` is the fastest way to see degradation switch on and off.

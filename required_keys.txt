@@ -1,0 +1,93 @@
+===============================================================================
+  M15 - COMPANY GUIDER   ·   REQUIRED KEYS
+  Copy this file to  keys.txt  and fill in real values.  keys.txt is gitignored.
+===============================================================================
+
+  cp required_keys.txt keys.txt        (or: copy required_keys.txt keys.txt)
+
+Everything here is OPTIONAL. The module runs with none of it: generation is
+switched off, the page still renders, and it says which feature is missing and
+why. That is the same rule a missing upstream module follows - a missing input
+narrows the SCOPE of the page, never its quality, and never silently.
+
+Values already set in the environment win over this file, so CI and a
+deployment can use real environment variables and never ship a file.
+
+
+LANGUAGE MODEL  -  what it buys you
+-------------------------------------------------------------------------------
+Two things in this module use a model, and only two (spec §6.6, §6.8):
+
+  talking points        the ONE generated block. The model writes framing;
+                        every company fact in it traces to a claim.
+  official extraction   pulling {min_percentage: 60} out of a careers page,
+                        re-checked against the page before it becomes a claim.
+
+Without a key both are off. Fact blocks, experiences, ratings, round structure
+and cutoffs are unaffected - none of them ever came from a model.
+
+Pick ONE provider, or set several: they are tried in the order below.
+
+  # Anthropic. The roster in master plan §47.1 (sonnet-5 for generation,
+  # haiku-4-5 for extraction). Highest quality, strict JSON schema support -
+  # which is what makes a hallucinated claim id structurally impossible.
+  ANTHROPIC_API_KEY="sk-ant-REPLACE-ME"
+
+  # NVIDIA NIM. OpenAI-compatible. Rate limit is PER KEY (40 rpm), so a pool
+  # of keys is a pool of quota - comma-separate them and this module
+  # round-robins across the pool.
+  NVIDIA_API_KEYS="nvapi-REPLACE-ME,nvapi-REPLACE-ME-TOO"
+  NVIDIA_MODEL="meta/llama-3.3-70b-instruct"
+
+  # Groq. Fast and cheap; used for the classification-shaped work (extraction
+  # and validation) when both providers are configured.
+  GROQ_API_KEYS="gsk_REPLACE-ME"
+  GROQ_MODEL="llama-3.1-8b-instant"
+
+  # Per-job override. Wins over everything above. Tier assignment is a config
+  # value, not a code change (master plan §47.1 routing rule 4).
+  # M15_MODEL_TALKING_POINTS="claude-sonnet-5"
+  # M15_MODEL_EXTRACTION="claude-haiku-4-5"
+
+
+OFFICIAL-SOURCE FETCHING  -  required to fetch anything at all
+-------------------------------------------------------------------------------
+§6.8: the User-Agent identifies the project with a contact URL. A crawler
+nobody can contact cannot be asked to stop, and the takedown path we publish is
+worthless if the person who wants to use it cannot find us. Without this,
+nothing is fetched - and that is enforced, not documented.
+
+  M15_CONTACT_URL="https://your-college.edu/ai-interviewer/contact"
+
+
+DATABASE
+-------------------------------------------------------------------------------
+Defaults to SQLite at Backend/dev.db - zero setup, and what start_company.bat
+expects. Master plan §20 specifies Postgres + pgvector for anything real.
+
+This module owns its own tables and they are all prefixed m15_, so pointing it
+at a shared Postgres is safe. It is still a deliberate act: do it on purpose,
+not by leaving a variable lying around.
+
+  # DATABASE_URL="postgresql://user:password@host:5432/postgres"
+
+
+COST REPORTING
+-------------------------------------------------------------------------------
+§11 budgets per operation in rupees, and every model call is recorded with its
+tokens and its bill (GET /v1/admin/model-calls).
+
+  # M15_USD_INR="84.0"
+
+
+NOT USED BY THIS MODULE
+-------------------------------------------------------------------------------
+If you are copying keys.txt from another project, these belong to other
+modules and this one ignores them. Left here so nobody wonders where they went:
+
+  SUPABASE_*          M19 dashboards / platform auth
+  JWT_SECRET          platform auth gateway
+  HF_TOKEN            M12/M13 local models (embeddings, NLI)
+
+**Never put a Supabase service-role key in a frontend .env.** It bypasses row
+level security. It belongs server-side only, or nowhere.

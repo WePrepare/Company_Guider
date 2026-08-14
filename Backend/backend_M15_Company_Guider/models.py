@@ -293,6 +293,110 @@ class SubmittedRound(SQLModel, table=True):
     notes: str | None = None
 
 
+class FetchLog(SQLModel, table=True):
+    """Every outbound request to an official source (§6.8).
+
+    Not a debug log — the enforcement mechanism. The rate limit (1 request per
+    domain per 10s) and the daily quota (200/domain) are both computed from
+    these rows, so a fetch that was never logged is a fetch that never happened
+    as far as the limiter is concerned. That is deliberate: it makes "did we
+    actually honour the limits" answerable with a query rather than a promise.
+    """
+
+    __tablename__ = "m15_fetch_log"
+
+    id: uuid.UUID = Field(default_factory=uuid.uuid4, primary_key=True)
+    domain: str = Field(index=True)
+    url: str = ""
+    #: HTTP status, or 0 when we never got that far (robots, quota, timeout).
+    status: int = 0
+    ok: bool = False
+    #: Why not, when not: `robots_disallow`, `rate_limited`, `quota_exhausted`,
+    #: `off_domain`, `login_wall`, `too_large`, or the transport error.
+    reason: str = ""
+    bytes_read: int = 0
+    fetched_at: datetime = Field(default_factory=_utcnow, index=True)
+
+
+class Takedown(SQLModel, table=True):
+    """A correction or removal request, and when it was honoured (§6.8).
+
+    The spec publishes a 7-day SLA. A promise with no row behind it is not a
+    promise, so the request, the action and the gap between them are all
+    stored and queryable.
+    """
+
+    __tablename__ = "m15_takedown"
+
+    id: uuid.UUID = Field(default_factory=uuid.uuid4, primary_key=True)
+    company_id: uuid.UUID | None = Field(default=None, foreign_key="m15_company.id", index=True)
+    #: Either a specific URL, or blank to mean "everything from this domain".
+    url: str = ""
+    domain: str = ""
+    requester: str = ""
+    reason: str = ""
+    received_at: datetime = Field(default_factory=_utcnow, index=True)
+    actioned_at: datetime | None = None
+    #: How many claim sources were purged when it was actioned.
+    sources_purged: int = 0
+    #: Blocks re-fetching. A takedown that only deleted rows would be undone by
+    #: the next nightly run.
+    blocks_refetch: bool = True
+
+
+class ModelCall(SQLModel, table=True):
+    """One language-model call, its tokens and its bill (master plan §46.1).
+
+    Kept because §11 sets a per-operation budget in rupees, and a budget you
+    cannot measure is a wish. `cached_in` is here specifically so a prompt
+    cache that stops working is *visible* rather than merely expensive —
+    caching fails silently, by design of the API.
+    """
+
+    __tablename__ = "m15_model_call"
+
+    id: uuid.UUID = Field(default_factory=uuid.uuid4, primary_key=True)
+    job: str = Field(index=True)
+    model: str = ""
+    company_id: uuid.UUID | None = Field(default=None, index=True)
+    ok: bool = True
+    reason: str = ""
+    tokens_in: int = 0
+    tokens_out: int = 0
+    cached_in: int = 0
+    cache_write: int = 0
+    cost_inr: float = 0.0
+    latency_ms: int = 0
+    created_at: datetime = Field(default_factory=_utcnow, index=True)
+
+
+class GenerationRun(SQLModel, table=True):
+    """What a generation job proposed, and what survived validation.
+
+    Every dropped suggestion is recorded with the screen that dropped it. The
+    module demands provenance for facts; a generator that cannot say why it
+    rejected its own output would be held to a lower standard than the corpus.
+    """
+
+    __tablename__ = "m15_generation_run"
+
+    id: uuid.UUID = Field(default_factory=uuid.uuid4, primary_key=True)
+    kind: str = Field(index=True)
+    company_id: uuid.UUID | None = Field(default=None, index=True)
+    drive_variant_id: uuid.UUID | None = None
+    model: str = ""
+    ok: bool = True
+    #: Why nothing was generated at all — no key, refusal, thin corpus.
+    reason: str = ""
+    offered: int = 0
+    proposed: int = 0
+    accepted: int = 0
+    #: [{"screen": "number_not_in_grounding", "detail": "..."}]
+    rejections: list[dict] = Field(default_factory=list, sa_column=Column(JSON))
+    started_at: datetime = Field(default_factory=_utcnow)
+    finished_at: datetime | None = None
+
+
 class ExperienceHelpfulVote(SQLModel, table=True):
     """One vote per candidate, idempotent (EC-15.24)."""
 
@@ -308,6 +412,13 @@ class TalkingPoint(SQLModel, table=True):
 
     The LLM writes the framing; every company-specific fact inside it must
     trace to a claim in ``grounding_claim_ids`` (§6.6).
+
+    Note what is NOT generated: ``prompt``. The question a talking point is
+    built around is copied from a `questions_hr` / `questions_tech` claim and
+    identified by ``prompt_claim_id``, so it renders with its own provenance —
+    "asked 7 of 8 reports" — rather than being a plausible question a model
+    supplied. Generation is confined to ``suggested_angle``,
+    ``likely_followups`` and ``avoid_text``: framing, never knowledge.
     """
 
     __tablename__ = "m15_talking_point"
@@ -315,14 +426,37 @@ class TalkingPoint(SQLModel, table=True):
     id: uuid.UUID = Field(default_factory=uuid.uuid4, primary_key=True)
     company_id: uuid.UUID = Field(foreign_key="m15_company.id", index=True)
     drive_variant_id: uuid.UUID | None = Field(default=None, foreign_key="m15_drive_variant.id")
+    #: COPIED VERBATIM from the claim named by `prompt_claim_id`. Never model text.
     prompt: str
+    #: The question claim this point is built on. Null only for the small
+    #: catalogue of universal prompts ("Tell me about yourself"), which name no
+    #: company and therefore need no company provenance.
+    prompt_claim_id: uuid.UUID | None = Field(default=None, foreign_key="m15_claim.id")
     #: GENERATED.
     suggested_angle: str
     #: Non-empty if the angle names any company fact.
     grounding_claim_ids: list[str] = Field(default_factory=list, sa_column=Column(JSON))
     #: GENERATED.
     likely_followups: list[str] = Field(default_factory=list, sa_column=Column(JSON))
+    #: GENERATED. "Don't say X" — grounded like everything else, because the
+    #: reason it landed badly is itself a reported fact.
+    avoid_text: str | None = None
+    avoid_grounding_claim_ids: list[str] = Field(default_factory=list, sa_column=Column(JSON))
+
+    #: `company_stated` when EVERY grounding claim is the company talking about
+    #: itself. Such a point renders as "Company says", never as a verified fact
+    #: (§6.2b, AC-15.7).
+    stance: Stance = Stance.fact
+
+    #: The timestamp that decides staleness: the OLDEST grounding confirmation,
+    #: because the weakest link is what makes the point unsafe to say out loud.
+    #: (Field name kept for schema stability; semantics are per §6.6.)
     freshest_grounding_at: datetime = Field(default_factory=_utcnow)
+
+    #: Which model wrote the framing, and when. Generation gets the same
+    #: provenance discipline the facts get.
+    generated_by: str = ""
+    generated_at: datetime = Field(default_factory=_utcnow)
 
 
 # ─────────────────────────────────────────────────────────────
@@ -361,6 +495,48 @@ class ExperienceSubmissionIn(BaseModel):
     narrative: str | None = None
     tip: str | None = None
     ratings: ExperienceRating = PydanticField(default_factory=ExperienceRating)
+
+
+class OfficialSourcesIn(BaseModel):
+    """The five URLs a human records once, in about five minutes (§6.8).
+
+    Curated, never discovered. Company-name to domain resolution fails on
+    acquisitions, regional sites, `.in` vs `.com` and the consulting arm vs the
+    product arm — and every one of those failures produces a page confidently
+    about the wrong company.
+    """
+
+    official_domain: str
+    careers_url: str | None = None
+    engineering_blog_url: str | None = None
+    newsroom_url: str | None = None
+    life_at_url: str | None = None
+    jd_urls: list[str] = PydanticField(default_factory=list)
+    curated_by: str = ""
+
+
+class TakedownIn(BaseModel):
+    """A correction or removal request. Honoured within 7 days (§6.8)."""
+
+    company_id: uuid.UUID | None = None
+    url: str = ""
+    domain: str = ""
+    requester: str = ""
+    reason: str = ""
+    #: Purge immediately rather than queueing for the next review.
+    action_now: bool = True
+
+
+class IngestReportOut(BaseModel):
+    """What one official-source run did, for the curation screen."""
+
+    company_id: uuid.UUID
+    urls_attempted: int = 0
+    urls_fetched: int = 0
+    facts_extracted: int = 0
+    facts_validated: int = 0
+    claims_written: int = 0
+    notes: list[str] = PydanticField(default_factory=list)
 
 
 class SubmissionVerification(BaseModel):
@@ -423,11 +599,31 @@ class RatingAggregate(BaseModel):
 
 
 class RenderedTalkingPoint(BaseModel):
+    """A talking point as it reaches the UI.
+
+    Additive fields only: `GET /v1/companies/{id}/page` is a contract five
+    modules read, so nothing here is ever renamed or removed.
+    """
+
     id: uuid.UUID
     prompt: str
     suggested_angle: str
     grounding_claim_ids: list[uuid.UUID] = PydanticField(default_factory=list)
     likely_followups: list[str] = PydanticField(default_factory=list)
+
+    #: Provenance for the QUESTION itself. The UI renders "asked 7 of 8
+    #: reports" from these, which is why the prompt is a claim and not a
+    #: sentence a model wrote.
+    prompt_claim_id: uuid.UUID | None = None
+    prompt_corroboration: int = 0
+
+    #: `company_stated` when every grounding claim is the company describing
+    #: itself. The UI must render such a point as "Company says" and must never
+    #: give it confirmed styling (AC-15.7).
+    stance: Stance = Stance.fact
+
+    avoid: str | None = None
+    avoid_grounding_claim_ids: list[uuid.UUID] = PydanticField(default_factory=list)
 
 
 class PreparationCoverage(BaseModel):

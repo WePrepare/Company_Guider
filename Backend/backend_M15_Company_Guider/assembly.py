@@ -37,6 +37,7 @@ from .models import (
     RenderedClaim,
     RenderedExperience,
     RenderedTalkingPoint,
+    Stance,
     StartHere,
     SubmittedRound,
     TalkingPoint,
@@ -179,6 +180,20 @@ def aggregate_ratings(submissions: Sequence[ExperienceSubmission]) -> list[Ratin
     return out
 
 
+def _usable(claims: Sequence[Claim | None], now: datetime) -> bool:
+    """Every claim present, fresh and not rejected."""
+    if any(c is None for c in claims):
+        return False
+    for claim in claims:
+        if claim is None:
+            return False
+        if claim.is_stale or is_stale(claim.block, claim.last_confirmed_at, now):
+            return False
+        if claim.verification_state is VerificationState.rejected:
+            return False
+    return True
+
+
 def render_talking_points(
     points: Sequence[TalkingPoint],
     claims_by_id: Mapping[uuid.UUID, Claim],
@@ -192,24 +207,45 @@ def render_talking_points(
 
     A point that names company facts but grounds none of them is also dropped:
     ungrounded generated facts are exactly what this module exists to prevent.
+
+    Two rules layered on top of that, both enforced HERE as well as at write
+    time, because this function is the last thing between a stored row and a
+    student:
+
+    - The "don't say" line has its own grounding and its own freshness. When
+      that goes stale the line is dropped and the point survives — the advice
+      about the company is still good; only the evidence that a particular
+      answer landed badly has aged out.
+    - Stance is recomputed rather than trusted. A point grounded entirely on
+      the company describing itself is `company_stated` no matter what was
+      persisted, so it can never be styled as a verified fact (AC-15.7).
     """
     out: list[RenderedTalkingPoint] = []
     for point in points:
-        grounding_ids = [uuid.UUID(str(cid)) for cid in point.grounding_claim_ids]
+        # `or []` is not defensive clutter: a JSON list column added to an
+        # existing database holds NULL for rows written before it existed, and
+        # iterating that is a 500 on a page rather than a missing field. The
+        # page renders what it has; a row from an older schema is missing data,
+        # not a reason to fail.
+        grounding_ids = [uuid.UUID(str(cid)) for cid in (point.grounding_claim_ids or [])]
         if not grounding_ids:
             continue
 
         claims = [claims_by_id.get(cid) for cid in grounding_ids]
-        if any(c is None for c in claims):
+        if not _usable(claims, now):
             continue
-        if any(
-            c.is_stale or is_stale(c.block, c.last_confirmed_at, now)
-            for c in claims
-            if c is not None
-        ):
-            continue
-        if any(c.verification_state is VerificationState.rejected for c in claims if c):
-            continue
+
+        avoid_ids = [uuid.UUID(str(cid)) for cid in (point.avoid_grounding_claim_ids or [])]
+        avoid_claims = [claims_by_id.get(cid) for cid in avoid_ids]
+        keep_avoid = bool(point.avoid_text) and bool(avoid_ids) and _usable(avoid_claims, now)
+
+        stance = (
+            Stance.company_stated
+            if all(c is not None and c.stance is Stance.company_stated for c in claims)
+            else Stance.fact
+        )
+
+        prompt_claim = claims_by_id.get(point.prompt_claim_id) if point.prompt_claim_id else None
 
         out.append(
             RenderedTalkingPoint(
@@ -218,6 +254,11 @@ def render_talking_points(
                 suggested_angle=point.suggested_angle,
                 grounding_claim_ids=grounding_ids,
                 likely_followups=list(point.likely_followups),
+                prompt_claim_id=point.prompt_claim_id,
+                prompt_corroboration=prompt_claim.corroboration_count if prompt_claim else 0,
+                stance=stance,
+                avoid=point.avoid_text if keep_avoid else None,
+                avoid_grounding_claim_ids=avoid_ids if keep_avoid else [],
             )
         )
     return out

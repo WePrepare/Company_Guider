@@ -17,7 +17,7 @@ from datetime import UTC, datetime
 from ai_core.dependencies import DependencyRegistry
 from sqlmodel import Session, select
 
-from . import assembly, verification
+from . import assembly, llm, talking_points, verification
 from . import submissions as subs
 from .models import (
     Claim,
@@ -28,6 +28,8 @@ from .models import (
     ExperienceHelpfulVote,
     ExperienceSubmission,
     ExperienceSubmissionIn,
+    GenerationRun,
+    ModelCall,
     SubmittedRound,
     TalkingPoint,
 )
@@ -293,15 +295,16 @@ def get_company_page(
     tp_stmt = select(TalkingPoint).where(TalkingPoint.company_id == company_id)
     if variant_id is not None:
         tp_stmt = tp_stmt.where(TalkingPoint.drive_variant_id == variant_id)
-    talking_points = list(session.exec(tp_stmt))
+    # NOT `talking_points`: that name is the generation module, imported above.
+    stored_points = list(session.exec(tp_stmt))
 
-    return assembly.assemble_page(
+    page = assembly.assemble_page(
         company=company,
         claims=claims,
         sources_by_claim=sources,
         submissions=submission_rows,
         rounds_by_submission=rounds,
-        talking_points=talking_points,
+        talking_points=stored_points,
         variant=variant,
         campus=campus,
         candidate_id=candidate_id,
@@ -309,6 +312,133 @@ def get_company_page(
         degraded=deps.degraded() if deps else (),
         now=now,
     )
+
+    # No model access is the same situation as a missing upstream module: an
+    # input we do not have, a feature we therefore do not show, and a sentence
+    # saying so. Only reported when the block is actually empty — points
+    # generated while a key WAS configured are not degraded just because the
+    # key has since gone away.
+    if not page.talking_points:
+        page.degraded.extend(llm.degraded_features())
+
+    return page
+
+
+# ─────────────────────────────────────────────────────────────
+#  GENERATION  (§6.6 — the one generated block in V1)
+# ─────────────────────────────────────────────────────────────
+
+
+def record_model_call(
+    session: Session, result: llm.LLMResult, company_id: uuid.UUID | None = None
+) -> ModelCall:
+    """Persist one call's tokens and bill (§11, master plan §46.1)."""
+    row = ModelCall(
+        job=result.job,
+        model=result.model,
+        company_id=company_id,
+        ok=result.ok,
+        reason=result.reason,
+        tokens_in=result.tokens_in,
+        tokens_out=result.tokens_out,
+        cached_in=result.cached_in,
+        cache_write=result.cache_write,
+        cost_inr=result.cost_inr,
+        latency_ms=result.latency_ms,
+    )
+    session.add(row)
+    return row
+
+
+def regenerate_talking_points(
+    session: Session,
+    company_id: uuid.UUID,
+    variant_id: uuid.UUID | None = None,
+    now: datetime | None = None,
+) -> GenerationRun | None:
+    """Rebuild this company's talking points (§6.6).
+
+    Never called from a request path. §11 budgets one cached call per company,
+    not one per student, so this runs from the admin endpoint or the nightly
+    job — a page load must never wait six seconds behind a model.
+
+    Returns the run record, which says what was offered, what came back and
+    what was rejected by which screen. A run that generated nothing is still
+    recorded: "we tried and the corpus was too thin" and "nobody ever ran it"
+    are different states and the difference matters when a page looks empty.
+    """
+    now = now or _utcnow()
+    company = session.get(Company, company_id)
+    if company is None:
+        return None
+
+    run = GenerationRun(
+        kind="talking_points",
+        company_id=company_id,
+        drive_variant_id=variant_id,
+        started_at=now,
+    )
+
+    claims = _claims_for(session, company_id, variant_id)
+    prompt_claims = talking_points.select_prompt_claims(claims, now)
+    grounding_claims = talking_points.select_grounding_claims(claims, now)
+    run.offered = len(grounding_claims)
+
+    def _finish(ok: bool, reason: str = "") -> GenerationRun:
+        run.ok = ok
+        run.reason = reason
+        run.finished_at = _utcnow()
+        session.add(run)
+        session.commit()
+        session.refresh(run)
+        return run
+
+    # A page with two facts on it does not get coaching invented on top of it.
+    if len(grounding_claims) < talking_points.MIN_GROUNDING_CLAIMS:
+        return _finish(False, "insufficient_grounding")
+    if not prompt_claims:
+        return _finish(False, "no_reported_questions")
+
+    client = llm.get_llm()
+    result = client.structured(
+        job=llm.JOB_TALKING_POINTS,
+        system=talking_points.SYSTEM_PROMPT,
+        user=talking_points.build_user_prompt(company, prompt_claims, grounding_claims),
+        schema=talking_points.build_schema(prompt_claims, grounding_claims),
+        max_tokens=talking_points.MAX_OUTPUT_TOKENS,
+    )
+    record_model_call(session, result, company_id=company_id)
+    run.model = result.model
+
+    if not result.ok or result.data is None:
+        return _finish(False, result.reason or "no response")
+
+    outcome = talking_points.validate_proposal(
+        result.data,
+        company,
+        prompt_claims,
+        grounding_claims,
+        drive_variant_id=variant_id,
+        model=result.model,
+        now=now,
+    )
+
+    # Replace wholesale. A talking point is a view of the corpus at a moment;
+    # merging old and new would leave points grounded on evidence that has
+    # since been contradicted or withdrawn.
+    stmt = select(TalkingPoint).where(TalkingPoint.company_id == company_id)
+    if variant_id is not None:
+        stmt = stmt.where(TalkingPoint.drive_variant_id == variant_id)
+    for existing in session.exec(stmt):
+        session.delete(existing)
+
+    for point in outcome.points:
+        session.add(point)
+
+    run.proposed = outcome.proposed
+    run.accepted = len(outcome.points)
+    run.rejections = [r.as_dict() for r in outcome.rejections]
+    return _finish(True)
 
 
 def review_queue(session: Session) -> list[ExperienceSubmission]:

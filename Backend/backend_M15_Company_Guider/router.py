@@ -8,6 +8,7 @@ V1 endpoints only. `/readiness` and `/diff` are V2 (FR-15.26, FR-15.29).
 from __future__ import annotations
 
 import uuid
+from datetime import date
 from functools import lru_cache
 from pathlib import Path
 
@@ -18,15 +19,24 @@ from pydantic import BaseModel
 from sqlmodel import Session, select
 
 from . import service
+from .ingest import pipeline
 from .models import (
     Company,
     CompanyPage,
     DriveVariant,
     ExperienceSubmission,
     ExperienceSubmissionIn,
+    FetchLog,
+    GenerationRun,
+    IngestReportOut,
+    ModelCall,
+    OfficialSources,
+    OfficialSourcesIn,
     RatingAggregate,
     RenderedExperience,
     RenderedTalkingPoint,
+    Takedown,
+    TakedownIn,
 )
 
 router = APIRouter(prefix="/v1", tags=["M15 Company Guider"])
@@ -222,3 +232,158 @@ def mark_helpful(
 def get_review_queue(session: Session = Depends(get_session)) -> list[ExperienceSubmission]:
     """Review queue for the placement cell or team (§6.7)."""
     return service.review_queue(session)
+
+
+# ─────────────────────────────────────────────────────────────
+#  ADMIN / CURATION
+# ─────────────────────────────────────────────────────────────
+
+
+@router.post(
+    "/admin/companies/{company_id}/talking-points/generate",
+    response_model=GenerationRun,
+    tags=["admin"],
+)
+def generate_talking_points(
+    company_id: uuid.UUID,
+    variant: uuid.UUID | None = None,
+    session: Session = Depends(get_session),
+) -> GenerationRun:
+    """Rebuild this company's talking points (§6.6).
+
+    Admin-triggered, never on the student path: §11 budgets one cached call per
+    company, not one per page view. The response is the run record — what was
+    offered, what came back, and which screen rejected what — because a
+    generator that cannot say why it dropped its own output would be held to a
+    lower standard than the corpus it draws on.
+    """
+    if session.get(Company, company_id) is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "company not found")
+    run = service.regenerate_talking_points(session, company_id, variant_id=variant)
+    if run is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "company not found")
+    return run
+
+
+@router.get(
+    "/admin/companies/{company_id}/official",
+    response_model=OfficialSources | None,
+    tags=["admin"],
+)
+def get_official_sources(
+    company_id: uuid.UUID, session: Session = Depends(get_session)
+) -> OfficialSources | None:
+    """The curated URLs for this company (§6.8). `null` when nobody has curated it yet."""
+    return session.get(OfficialSources, company_id)
+
+
+@router.put(
+    "/admin/companies/{company_id}/official",
+    response_model=OfficialSources,
+    tags=["admin"],
+)
+def put_official_sources(
+    company_id: uuid.UUID,
+    payload: OfficialSourcesIn,
+    session: Session = Depends(get_session),
+) -> OfficialSources:
+    """Curate this company's official sources — five minutes of human work.
+
+    §6.8 and AC-15.15: this is the highest-certainty work in the module. It
+    needs no students, no corpus and no model, and it is what stops a new
+    company page from being blank.
+    """
+    if session.get(Company, company_id) is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "company not found")
+
+    row = session.get(OfficialSources, company_id) or OfficialSources(company_id=company_id)
+    for name, value in payload.model_dump().items():
+        setattr(row, name, value)
+    row.curated_at = date.today()
+    session.add(row)
+    session.commit()
+    session.refresh(row)
+    return row
+
+
+@router.post(
+    "/admin/companies/{company_id}/official/fetch",
+    response_model=IngestReportOut,
+    tags=["admin"],
+)
+def fetch_official_sources(
+    company_id: uuid.UUID, session: Session = Depends(get_session)
+) -> IngestReportOut:
+    """Robots-checked refresh of this company's official sources (§6.8).
+
+    Every refusal along the way is reported rather than swallowed: a page
+    blocked by robots.txt, a domain that has used its daily quota, a number the
+    validator could not find on the page. A curation screen that only showed
+    successes would make a silently failing source look like a thin company.
+    """
+    if session.get(Company, company_id) is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "company not found")
+
+    report = pipeline.ingest_company(session, company_id)
+    if report is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "company not found")
+    return IngestReportOut(**vars(report))
+
+
+@router.post("/admin/takedown", response_model=Takedown, tags=["admin"])
+def create_takedown(payload: TakedownIn, session: Session = Depends(get_session)) -> Takedown:
+    """Accept a correction or removal request and honour it (§6.8).
+
+    The block on re-fetching is the part that makes this real: deleting the
+    rows alone would be undone by the next nightly run.
+    """
+    if not payload.url and not payload.domain:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "url or domain is required")
+
+    row = Takedown(
+        company_id=payload.company_id,
+        url=payload.url,
+        domain=payload.domain,
+        requester=payload.requester,
+        reason=payload.reason,
+    )
+    session.add(row)
+    session.commit()
+    session.refresh(row)
+
+    if payload.action_now:
+        pipeline.purge_takedown(session, row.id)
+        session.refresh(row)
+    return row
+
+
+@router.get("/admin/fetch-log", response_model=list[FetchLog], tags=["admin"])
+def get_fetch_log(
+    domain: str = Query("", description="filter by domain"),
+    limit: int = Query(100, le=1000),
+    session: Session = Depends(get_session),
+) -> list[FetchLog]:
+    """Every outbound request, including the ones we refused to make (§6.8).
+
+    This is how "did we honour robots.txt and the rate limit" becomes a query
+    instead of a promise.
+    """
+    stmt = select(FetchLog).order_by(FetchLog.fetched_at.desc()).limit(limit)  # type: ignore[attr-defined]
+    if domain:
+        stmt = stmt.where(FetchLog.domain == domain)
+    return list(session.exec(stmt))
+
+
+@router.get("/admin/model-calls", response_model=list[ModelCall], tags=["admin"])
+def list_model_calls(
+    limit: int = Query(50, le=500),
+    session: Session = Depends(get_session),
+) -> list[ModelCall]:
+    """What generation has cost, per call (§11).
+
+    A budget you cannot measure is a wish. `cached_in` is here specifically so
+    a prompt cache that has stopped working is visible rather than merely
+    expensive — caching fails silently by design.
+    """
+    rows = session.exec(select(ModelCall).order_by(ModelCall.created_at.desc()).limit(limit))  # type: ignore[attr-defined]
+    return list(rows)

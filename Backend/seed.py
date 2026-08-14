@@ -194,7 +194,16 @@ def _add_official_culture(session: Session, company: Company) -> None:
 
 
 def _add_talking_points(session: Session, company: Company) -> None:
-    """One fresh (renders) and one stale-grounded (suppressed)."""
+    """One fresh (renders) and one stale-grounded (suppressed).
+
+    Hand-written rather than generated, so the demo works with no API key and
+    so the STALE case is guaranteed to be present — a generation run correctly
+    refuses to produce it, which is exactly why it cannot be relied on to
+    demonstrate suppression.
+
+    The questions are real claims (§6.6): a talking point's prompt is evidence
+    with its own provenance, never a sentence a model wrote.
+    """
     fresh_claim = Claim(
         company_id=company.id, block=BlockKind.products,
         text="Builds an in-house low-code platform and a privacy-first office suite.",
@@ -220,11 +229,35 @@ def _add_talking_points(session: Session, company: Company) -> None:
             url="https://www.zoho.com/blog/", retrieved_at=NOW - timedelta(days=days),
             excerpt=claim.text, extraction_validated=True, origin_key="host:www.zoho.com",
         ))
+    # The questions themselves, as reported by students. These are what the
+    # talking points are built on, and what gives each one "asked N reports".
+    why_us = Claim(
+        company_id=company.id, block=BlockKind.questions_hr,
+        text="Why Zoho and not a bigger company?",
+        first_seen_at=NOW - timedelta(days=30), last_confirmed_at=NOW - timedelta(days=30),
+        ttl_days=ttl_days_for(BlockKind.questions_hr) or 180,
+        corroboration_count=7,
+    )
+    recent_work_q = Claim(
+        company_id=company.id, block=BlockKind.questions_hr,
+        text="What recent work of ours interests you?",
+        first_seen_at=NOW - timedelta(days=30), last_confirmed_at=NOW - timedelta(days=30),
+        ttl_days=ttl_days_for(BlockKind.questions_hr) or 180,
+        corroboration_count=3,
+    )
+    for claim in (why_us, recent_work_q):
+        session.add(claim)
+        session.add(ClaimSource(
+            claim_id=claim.id, source_type=SourceType.student_submission,
+            retrieved_at=NOW - timedelta(days=30), excerpt=claim.text,
+            origin_key=f"candidate:seed-{claim.block.value}",
+        ))
     session.commit()
 
     session.add(TalkingPoint(
         company_id=company.id,
-        prompt="Why Zoho and not a bigger company?",
+        prompt=why_us.text,
+        prompt_claim_id=why_us.id,
         suggested_angle="Build your answer around their in-house low-code platform "
                         "and their choice to stay privately funded — it lets you talk "
                         "about product ownership rather than salary.",
@@ -232,15 +265,20 @@ def _add_talking_points(session: Session, company: Company) -> None:
         likely_followups=["What interests you about low-code?",
                           "Would you be happy outside a metro?"],
         freshest_grounding_at=NOW - timedelta(days=4),
+        generated_by="seed",
     ))
-    # This one must NOT render — its grounding claim is stale (§6.6).
+    # This one must NOT render — its grounding claim is stale (§6.6). Not
+    # greyed, not warned: omitted. Saying "I'm excited about your recent work
+    # on X" about a discontinued product line is worse than saying nothing.
     session.add(TalkingPoint(
         company_id=company.id,
-        prompt="What recent work of ours interests you?",
+        prompt=recent_work_q.text,
+        prompt_claim_id=recent_work_q.id,
         suggested_angle="Mention their AR product line.",
         grounding_claim_ids=[str(stale_claim.id)],
         likely_followups=[],
         freshest_grounding_at=NOW - timedelta(days=400),
+        generated_by="seed",
     ))
     session.commit()
     service.reverify_company(session, company.id)

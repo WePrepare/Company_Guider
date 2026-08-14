@@ -12,9 +12,11 @@ from __future__ import annotations
 
 import random
 import uuid
+from datetime import timedelta
 
 import pytest
 
+from backend_M15_Company_Guider import talking_points
 from backend_M15_Company_Guider.assembly import assemble_page, render_talking_points
 from backend_M15_Company_Guider.models import (
     BlockKind,
@@ -171,6 +173,216 @@ def test_gate_talking_point_with_missing_grounding_claim_is_omitted(now):
     company = Company(canonical_name="Acme")
     point = _talking_point(company.id, [uuid.uuid4()])
     assert render_talking_points([point], {}, now) == []
+
+
+def test_gate_generation_never_authors_a_company_fact(now):
+    """AC-15.6b — sweep 100 adversarial proposals; nothing ungrounded survives.
+
+    The model is simulated as hostile rather than merely fallible: invented
+    claim ids, invented numbers, invented product names, questions it wrote
+    itself. Every accepted point must come back with its question copied from a
+    claim, its grounding inside the offered set, and no number or proper noun
+    absent from that grounding.
+
+    This is the generative counterpart to AC-15.5. AC-15.5 asserts no model
+    text exists in a fact block; this asserts that where model text IS allowed,
+    every company-specific term in it still traces to a claim.
+    """
+    rng = random.Random(66)
+
+    invented_numbers = ["4000", "12000", "97%", "3.5", "2019", "45 LPA"]
+    invented_names = ["Salesforce", "Bengaluru", "Kubernetes", "Priya", "Falcon"]
+
+    for batch in range(100):
+        company = Company(canonical_name=f"Company {batch}", hq="Chennai")
+
+        prompts = [
+            make_claim(
+                company.id,
+                BlockKind.questions_hr,
+                f"Question {i} for company {batch}?",
+                last_confirmed_at=now,
+            )
+            for i in range(rng.randint(1, 3))
+        ]
+        grounding = [
+            make_claim(
+                company.id,
+                rng.choice([BlockKind.products, BlockKind.tech_stack, BlockKind.process]),
+                f"Fact {i}: they build widget {i}.",
+                structured={"widget": i},
+                last_confirmed_at=now,
+            )
+            for i in range(rng.randint(3, 6))
+        ]
+
+        raw_points = []
+        for _ in range(rng.randint(1, 5)):
+            # Roughly half the proposals carry something the model made up.
+            angle = "Build the answer around widget 0."
+            if rng.random() < 0.5:
+                angle += " " + rng.choice(
+                    [
+                        f"They employ {rng.choice(invented_numbers)} people.",
+                        f"Mention their {rng.choice(invented_names)} work.",
+                    ]
+                )
+            raw_points.append(
+                {
+                    "prompt_claim_id": str(
+                        rng.choice(prompts).id if rng.random() < 0.8 else uuid.uuid4()
+                    ),
+                    "suggested_angle": angle,
+                    "grounding_claim_ids": [
+                        str(rng.choice(grounding).id if rng.random() < 0.8 else uuid.uuid4())
+                    ],
+                    "likely_followups": (
+                        [f"What about {rng.choice(invented_names)}?"] if rng.random() < 0.3 else []
+                    ),
+                    "avoid_text": None,
+                    "avoid_grounding_claim_ids": [],
+                }
+            )
+
+        outcome = talking_points.validate_proposal(
+            {"points": raw_points}, company, prompts, grounding, now=now
+        )
+
+        permitted_questions = {c.text for c in prompts}
+        offered_ids = {str(c.id) for c in grounding}
+
+        for point in outcome.points:
+            assert point.prompt in permitted_questions, (
+                f"batch {batch}: a question reached a student that no report contained: "
+                f"{point.prompt!r}"
+            )
+            assert set(point.grounding_claim_ids) <= offered_ids, (
+                f"batch {batch}: grounding outside the offered set"
+            )
+
+            grounded = [c for c in grounding if str(c.id) in set(point.grounding_claim_ids)]
+            haystack = talking_points.build_haystack(grounded, company)
+            for text in [point.suggested_angle, *point.likely_followups]:
+                assert talking_points.ungrounded_terms(text, haystack) == [], (
+                    f"batch {batch}: ungrounded term reached a student in {text!r}"
+                )
+
+
+def test_gate_a_talking_point_question_is_always_a_claim(now):
+    """AC-15.6d — the question is evidence, not generation.
+
+    §6.6 lets a model write the framing. What a company *asks* is knowledge,
+    and knowledge comes from the corpus. A model that returned a plausible
+    variant of a real question would have authored a fact about this company's
+    process while appearing to follow every other rule.
+    """
+    company = Company(canonical_name="Acme")
+    prompt = make_claim(
+        company.id, BlockKind.questions_hr, "Why Acme?", last_confirmed_at=now
+    )
+    fact = make_claim(company.id, BlockKind.products, "Ships a CRM.", last_confirmed_at=now)
+
+    proposal = {
+        "points": [
+            {
+                "prompt_claim_id": str(prompt.id),
+                # The model tries to reword the question it was given.
+                "suggested_angle": "Lead with the CRM.",
+                "grounding_claim_ids": [str(fact.id)],
+                "likely_followups": [],
+                "avoid_text": None,
+                "avoid_grounding_claim_ids": [],
+            }
+        ]
+    }
+    outcome = talking_points.validate_proposal(proposal, company, [prompt], [fact], now=now)
+
+    assert outcome.points[0].prompt == "Why Acme?"
+    assert outcome.points[0].prompt_claim_id == prompt.id
+
+
+def test_gate_company_stated_grounding_is_never_a_confirmed_talking_point(now):
+    """AC-15.7b — a point built on the company's own words is an attribution.
+
+    Official culture and growth material is strong evidence about what a
+    company SAYS and weak evidence about whether it is true. A talking point
+    built only on that inherits the stance, all the way through render.
+    """
+    company = Company(canonical_name="Acme")
+    prompt = make_claim(company.id, BlockKind.questions_hr, "Why Acme?", last_confirmed_at=now)
+    stated = make_claim(
+        company.id,
+        BlockKind.culture,
+        "We invest heavily in mentorship.",
+        stance=stance_for(SourceType.official, BlockKind.culture),
+        last_confirmed_at=now,
+    )
+    assert stated.stance is Stance.company_stated
+
+    outcome = talking_points.validate_proposal(
+        {
+            "points": [
+                {
+                    "prompt_claim_id": str(prompt.id),
+                    "suggested_angle": "Ask what mentorship looks like day to day.",
+                    "grounding_claim_ids": [str(stated.id)],
+                    "likely_followups": [],
+                    "avoid_text": None,
+                    "avoid_grounding_claim_ids": [],
+                }
+            ]
+        },
+        company,
+        [prompt],
+        [stated],
+        now=now,
+    )
+
+    assert outcome.points[0].stance is Stance.company_stated
+    rendered = render_talking_points(outcome.points, {stated.id: stated, prompt.id: prompt}, now)
+    assert rendered[0].stance is Stance.company_stated
+
+
+def test_gate_a_stored_point_is_still_suppressed_when_its_grounding_ages(now):
+    """AC-15.6e — generation does not weaken the read-time rule.
+
+    A point can be perfectly valid the night it is written and unsafe to say
+    out loud two weeks later. Writing rows must never become a way to route
+    around the freshness rule that the five existing gates enforce.
+    """
+    company = Company(canonical_name="Acme")
+    prompt = make_claim(company.id, BlockKind.questions_hr, "Why Acme?", last_confirmed_at=now)
+    recent = make_claim(
+        company.id,
+        BlockKind.recent_work,
+        "Shipped a platform release.",
+        last_confirmed_at=now,
+        ttl_days=14,
+    )
+
+    outcome = talking_points.validate_proposal(
+        {
+            "points": [
+                {
+                    "prompt_claim_id": str(prompt.id),
+                    "suggested_angle": "Bring up the platform release.",
+                    "grounding_claim_ids": [str(recent.id)],
+                    "likely_followups": [],
+                    "avoid_text": None,
+                    "avoid_grounding_claim_ids": [],
+                }
+            ]
+        },
+        company,
+        [prompt],
+        [recent],
+        now=now,
+    )
+    assert len(outcome.points) == 1
+
+    later = now + timedelta(days=30)
+    by_id = {recent.id: recent, prompt.id: prompt}
+    assert render_talking_points(outcome.points, by_id, later) == []
 
 
 def test_gate_one_stale_grounding_claim_sinks_the_whole_point(now):

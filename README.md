@@ -17,12 +17,23 @@ reliable version.
 ## Run it
 
 ```bat
-start.bat
+start_company.bat     this module only     API :8115 · web :5215
+start_all.bat         everything           + any sibling module repo on disk
 ```
 
-Opens the API and the web app in their own windows and stays as the control
-window; **Y** closes everything it opened, **N** leaves it running.
-`start.bat check` verifies prerequisites without launching.
+Both open **one** Windows Terminal window, one tab per service, and the **last
+tab is the control tab**: it names what it is waiting for while each service
+comes up, then asks. **Y** closes exactly what was opened, **N** leaves it
+running. `start.bat` still works — it dispatches (`start.bat`, `start.bat
+company`, `start.bat check`).
+
+Shutdown is **by PID, never by window title**: on Windows 11 a console
+window's title belongs to the terminal host, so a title-matched `taskkill`
+takes down the whole terminal. Each tab reports its own PID to `.run\`, and
+the control tab kills those trees.
+
+Adding a service is [one line in `scripts/services.txt`](scripts/services.txt);
+nothing else changes.
 
 First time, or any time pages look empty:
 
@@ -122,13 +133,25 @@ Backend/backend_M15_Company_Guider/
   verification.py §6.4 promotion rule
   submissions.py  §6.7 the submission pipeline
   assembly.py     §6.5/§6.6 page assembly, talking points
+  talking_points.py §6.6 generation: selection, schema, the five screens
+  ingest/         §6.8 robots, fetcher, extraction, the two-stage validator
+  llm.py          the ONLY route to a model; provider, tiers, telemetry
+  keys.py         credential loading and multi-key load splitting
+  schema.py       additive schema repair on startup
+  jobs/           offline runners — nothing here is on a request path
   service.py      orchestration over the database
-  tests/          98 tests, 13 of them release gates
+  tests/          190 tests, 35 of them release gates
 
 Frontend/frontend_M15_Company_Guider/
-  src/components/ the three screens
+  src/ui/         the design layer: tokens, app shell, ⌘K, primitives
+  src/components/ the seven screens
   src/routes.tsx  mounted here, or by the platform shell
 ```
+
+`ui/` is module-local on purpose. The **provenance** components come from
+`@ai/core` because what a sourced fact looks like is a platform contract and a
+nineteenth copy is how it drifts. Layout and chrome are not a contract, so the
+design can move without a version bump in another repo.
 
 Everything except `service.py` and `router.py` is pure logic over in-memory
 objects, so the rules test without a database.
@@ -139,14 +162,18 @@ objects, so the rules test without a database.
 
 ```bat
 cd Backend
-.venv\Scripts\python -m pytest -q          :: 98 tests
-.venv\Scripts\python -m pytest -m gate -q  :: 13 release gates
+.venv\Scripts\python -m pytest -q          :: 190 tests
+.venv\Scripts\python -m pytest -m gate -q  :: 35 release gates
 .venv\Scripts\python -m ruff check .
 
 cd ..\Frontend
 npm run build
 npx tsc --noEmit -p tsconfig.base.json
 ```
+
+Every test runs **offline**. `llm.get_llm()` is injectable and a session fixture
+forces `NullLLM`, so nothing here can reach a model — a suite that needed a key
+would be a suite nobody else can run.
 
 The gates encode the module's core contract. Any failure is a P0:
 
@@ -157,6 +184,46 @@ The gates encode the module's core contract. Any failure is a P0:
 | AC-15.7 | `company_stated` claims styled as confirmed — **0** |
 | AC-15.4 | One-source facts outside the community tray — **0** |
 | AC-15.1 | Rendered facts with a resolvable source + date — **100%** |
+| AC-15.6b | Ungrounded numbers or proper nouns in a generated suggestion — **0** |
+| AC-15.6d | Talking-point questions that are not a reported claim — **0** |
+| AC-15.8 | robots.txt · rate limit · quota · login walls · excerpt cap · personal data · takedown |
+| AC-15.9 | Extracted facts that reach a student without surviving validation — **0** |
+
+---
+
+## The two AI jobs
+
+Only two things in this module use a model, and the interesting part of both is
+what stops them:
+
+**Talking points** (§6.6) — the one generated block. The *question* is a claim
+copied from the corpus, so it renders with its own provenance ("asked in 7
+reports"); the model writes only the framing. Grounding claim ids are
+constrained to a JSON-Schema `enum` of the exact ids offered, so a hallucinated
+id cannot be returned — and behind that, five deterministic screens drop any
+suggestion containing a number or proper noun that no grounding claim supports.
+
+```bat
+.venv\Scripts\python -m backend_M15_Company_Guider.jobs.talking_points --all
+.venv\Scripts\python -m backend_M15_Company_Guider.jobs.talking_points --all --dry-run
+```
+
+**Official extraction** (§6.8) — pulling `{min_percentage: 60}` out of a
+careers page. Two stages, cheap first: a deterministic check that every number
+actually appears on the page (so an invented one never reaches a model), then
+an entailment call that must quote an exact span, which we verify is really
+there. We do not trust the validator; we make it point, then check.
+
+```bat
+set M15_CONTACT_URL=https://your-college.edu/ai-interviewer/contact
+.venv\Scripts\python -m backend_M15_Company_Guider.jobs.official --plan
+.venv\Scripts\python -m backend_M15_Company_Guider.jobs.official --all
+```
+
+Neither needs a key to run the app. With none configured the page renders, the
+generated block is omitted, and it says which feature is missing and why — the
+same rule a missing upstream module follows. Copy
+[`required_keys.txt`](required_keys.txt) to `keys.txt` to switch them on.
 
 ---
 

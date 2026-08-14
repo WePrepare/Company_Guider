@@ -19,6 +19,14 @@ dist/
 .env.*
 !.env.example
 
+# Real credentials. The committed template with dummy values, and the list of
+# what each key buys you, is required_keys.txt - keep the two in step.
+keys.txt
+
+# Launcher bookkeeping: one PID file per running service, plus the session
+# description the control tab reads. Machine-local by definition.
+.run/
+
 # ── Editors / OS ─────────────────────────────────────────────────────────
 .vscode/
 .idea/

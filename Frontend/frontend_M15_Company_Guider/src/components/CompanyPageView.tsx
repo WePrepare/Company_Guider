@@ -1,379 +1,323 @@
 /**
- * The living company page (M15 §2.3).
+ * The company overview (§2.3).
  *
  * START HERE is above everything else, because at 11 p.m. three days before a
- * drive that is the only section that matters. Everything below it is for the
- * student who has a week.
+ * drive that is the only section that matters. The old page put eight sections
+ * in one column and made the student scroll past all of them; this one answers
+ * the three questions they came with — what is the format, am I eligible, what
+ * should I fix first — and links out to the detail.
+ *
+ * The stat rail is the change that does the most work. `4 reports · confirmed`
+ * next to `4 rounds` next to `60% cutoff` is the whole company in one glance,
+ * and every figure in it is a claim with a source behind it.
  */
 
 import { Link, useParams } from "react-router-dom";
 
-import {
-  Button,
-  Card,
-  DegradedSection,
-  DependencyAlert,
-  EmptyState,
-  ErrorNote,
-  Layout,
-  Spinner,
-} from "@ai/core";
-import {
-  ClaimRow,
-  CommunityTray,
-  CompanySaysVsStudentsReport,
-  ContestedFact,
-  VerificationBadge,
-} from "@ai/core";
-import { relativeDays } from "@ai/core";
-import { useCompanyPage, useMarkHelpful } from "../api";
-import { BLOCK_TITLE, type BlockKind, type CompanyPage, type RenderedClaim } from "../types";
-import { M15_NAV } from "../nav";
-import { ExperienceCard } from "./ExperienceCard";
-import { TopicFrequencyBars } from "./TopicFrequencyBars";
-
-/** Stable per-browser id so "helpful" is one vote per person without login. */
-function localCandidateId(): string {
-  const KEY = "ai-interviewer.candidate-id";
-  let id = localStorage.getItem(KEY);
-  if (!id) {
-    id = crypto.randomUUID();
-    localStorage.setItem(KEY, id);
-  }
-  return id;
-}
-
-const CORPUS_BLOCKS: BlockKind[] = ["process", "questions_tech", "questions_hr", "tips"];
-const OFFICIAL_BLOCKS: BlockKind[] = [
-  "products",
-  "tech_stack",
-  "recent_work",
-  "locations",
-  "eligibility",
-  "compensation",
-];
+import { ClaimRow, CommunityTray, ContestedFact, DependencyAlert, relativeDays } from "@ai/core";
+import { useCompanyPage } from "../api";
+import { BLOCK_TITLE, type CompanyPage, type RenderedClaim } from "../types";
+import { Btn, Empty, Panel, Section, Stat, StatRail, WithRail } from "../ui/primitives";
+import { CompanyShell, CompanyShellFallback } from "./CompanyShell";
+import { localCandidateId } from "./candidate";
 
 function splitByState(claims: RenderedClaim[]) {
   return {
-    solid: claims.filter(
-      (c) => c.verification_state === "confirmed" && c.corroboration_count > 1,
-    ),
+    solid: claims.filter((c) => c.verification_state === "confirmed" && c.corroboration_count > 1),
     single: claims.filter((c) => c.verification_state === "reported"),
     contested: claims.filter((c) => c.verification_state === "contested"),
   };
 }
 
-export function CompanyPageView() {
-  const { companyId } = useParams<{ companyId: string }>();
-  const candidateId = localCandidateId();
-  const { data, isLoading, error, refetch } = useCompanyPage(companyId, candidateId);
-  const helpful = useMarkHelpful(companyId ?? "");
+/** The reported round structure, as a stepper rather than a sentence. */
+function ProcessStepper({ claims }: { claims: RenderedClaim[] }) {
+  const best = [...claims].sort((a, b) => b.corroboration_count - a.corroboration_count)[0];
+  const rounds = (best?.structured?.rounds ?? []) as
+    | { index: number; kind: string; duration_min: number | null }[]
+    | undefined;
 
-  if (isLoading)
-    return (
-      <Layout nav={M15_NAV} moduleLabel="M15 · Company Guider">
-        <Spinner label="Assembling this company's page…" />
-      </Layout>
-    );
-  if (error || !data)
-    return (
-      <Layout nav={M15_NAV} moduleLabel="M15 · Company Guider">
-        <ErrorNote
-          message="We couldn't load this company."
-          detail="Is the backend running on port 8115?   start.bat"
-          onRetry={() => refetch()}
-        />
-      </Layout>
-    );
-
-  const page: CompanyPage = data;
-  const technical = page.fact_blocks.technical?.claims ?? [];
-  const culture = page.fact_blocks.culture?.claims ?? [];
-
-  // The preparation block needs M04's skill graph. If M04 is the reason it is
-  // absent, say so; if it is absent because the corpus is thin, that is a
-  // different message and not a dependency problem.
-  const preparationBlockedBy = page.degraded.find((d) => d.needs_module === "M04");
+  if (!rounds || rounds.length === 0) return null;
 
   return (
-    <Layout nav={M15_NAV} moduleLabel="M15 · Company Guider">
-      <header className="flex flex-wrap items-start justify-between gap-4">
-        <div className="min-w-0">
-          <Link to="/companies" className="text-sm text-ink-faint hover:text-brand">
-            ← all companies
-          </Link>
-          <h1 className="mt-1 text-3xl font-semibold tracking-tight text-ink">
-            {page.company_name}
-          </h1>
-          <p className="mt-1 flex flex-wrap items-center gap-x-2 text-sm text-ink-soft">
-            <span className="font-medium text-ink">
-              {page.report_count === 0
-                ? "No student reports yet"
-                : `${page.report_count} student ${page.report_count === 1 ? "report" : "reports"}`}
+    <ol className="space-y-0">
+      {rounds.map((round, index) => (
+        <li key={round.index} className="flex gap-3.5 border-b border-line py-2.5 last:border-b-0">
+          <span
+            aria-hidden
+            className="mt-0.5 grid h-6 w-6 shrink-0 place-items-center rounded-full border border-line font-mono text-[11px] text-ink-soft"
+          >
+            {index + 1}
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block text-sm font-medium capitalize text-ink">
+              {round.kind.replace(/_/g, " ")}
             </span>
-            {page.campus && (
-              <>
-                <span aria-hidden>·</span>
-                <span>{page.campus}</span>
-              </>
-            )}
-            <span aria-hidden>·</span>
-            <span>updated {relativeDays(page.assembled_at)}</span>
-          </p>
-        </div>
-        <Link
-          to={`/companies/${companyId}/submit`}
-          className="shrink-0 rounded-lg bg-brand px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-brand-hover"
-        >
-          I gave this drive
-        </Link>
+          </span>
+          {round.duration_min != null && (
+            <span className="provenance shrink-0 self-center">{round.duration_min} min</span>
+          )}
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+function eligibilitySummary(page: CompanyPage): string | null {
+  const claim = page.fact_blocks.eligibility?.claims[0];
+  const pct = claim?.structured?.min_percentage;
+  return pct != null ? `${pct}%` : null;
+}
+
+function roundCount(page: CompanyPage): number | null {
+  const claims = page.fact_blocks.process?.claims ?? [];
+  const best = [...claims].sort((a, b) => b.corroboration_count - a.corroboration_count)[0];
+  const count = best?.structured?.round_count;
+  return typeof count === "number" ? count : null;
+}
+
+export function CompanyPageView() {
+  const { companyId } = useParams<{ companyId: string }>();
+  const { data, isLoading, error, refetch } = useCompanyPage(companyId, localCandidateId());
+
+  if (isLoading || error || !data) {
+    return <CompanyShellFallback isLoading={isLoading} onRetry={() => refetch()} />;
+  }
+
+  const page: CompanyPage = data;
+  const rounds = roundCount(page);
+  const cutoff = eligibilitySummary(page);
+  const confirmed = Object.values(page.fact_blocks)
+    .flatMap((block) => block?.claims ?? [])
+    .filter((claim) => claim.verification_state === "confirmed").length;
+
+  const preparationBlockedBy = page.degraded.find((d) => d.needs_module === "M04");
+  const process = page.fact_blocks.process?.claims ?? [];
+
+  return (
+    <CompanyShell page={page}>
+      <header>
+        <h1 className="text-display font-semibold text-balance text-ink">{page.company_name}</h1>
+        <p className="provenance mt-2">
+          assembled {relativeDays(page.assembled_at)}
+          {page.campus && ` · ${page.campus}`}
+        </p>
       </header>
 
-      {/* ---------- missing upstream modules ----------
-          Above the fold on purpose: if part of this page is switched off, the
-          student should learn that before they read the rest, not discover a
-          gap and assume the product is broken. */}
+      {/* Above the fold on purpose: if part of this page is switched off, the
+          student learns that before reading the rest, rather than meeting a
+          gap and assuming the product is broken. */}
       {page.degraded.length > 0 && (
         <div className="mt-6">
           <DependencyAlert degraded={page.degraded} />
         </div>
       )}
 
-      {/* ---------- START HERE ---------- */}
-      {page.start_here && (
-        <section className="mt-6 overflow-hidden rounded-xl border border-brand-line bg-brand-soft shadow-card">
-          <div className="bg-brand px-5 py-2">
-            <p className="text-2xs font-semibold tracking-[0.08em] text-white uppercase">
-              ⚡ Start here — the only section that matters at 11 p.m.
-            </p>
-          </div>
-          <div className="px-5 py-4">
-            <h2 className="text-lg font-semibold text-ink">{page.start_here.headline}</h2>
-            <p className="mt-1.5 text-sm text-ink-soft">{page.start_here.detail}</p>
-            <Button className="mt-6">{page.start_here.cta_label} →</Button>
-          </div>
-        </section>
-      )}
-
-      {/* ---------- thin-data honesty ---------- */}
-      {page.data_sufficiency === "none" && (
-        <div className="mt-6">
-          <EmptyState
-            icon="📭"
-            title="We don't have much on this company yet"
-            action={
-              <>
-                <Link
-                  to={`/companies/${companyId}/submit`}
-                  className="rounded-lg bg-brand px-4 py-2 text-sm font-medium text-white hover:bg-brand-hover"
-                >
-                  Add your experience
-                </Link>
-                <Button
-                  variant="secondary"
-                  onClick={() => navigator.clipboard?.writeText(window.location.href)}
-                >
-                  Copy link for your seniors
-                </Button>
-              </>
-            }
-          >
-            <p>
-              What we'd normally show: round structure, topic frequencies, HR
-              questions, cutoffs. We would rather tell you that than invent it.
-            </p>
-          </EmptyState>
-        </div>
-      )}
-
-      {page.data_sufficiency === "thin" && (
-        <p className="mt-6 rounded-xl border border-reported-line bg-reported-soft px-4 py-3 text-sm text-ink-soft">
-          <strong className="font-medium text-ink">
-            Only {page.report_count} report so far.
-          </strong>{" "}
-          Treat everything below as one person's experience, not the pattern.
-        </p>
-      )}
-
-      {/* ---------- corpus blocks ---------- */}
-      {CORPUS_BLOCKS.map((kind) => {
-        const block = page.fact_blocks[kind];
-        if (!block || block.claims.length === 0) return null;
-        const { solid, single, contested } = splitByState(block.claims);
-        return (
-          <div key={kind} className="mt-6">
-            <Card
-              title={BLOCK_TITLE[kind]}
-              action={
-                solid.length > 0 ? (
-                  <VerificationBadge state="confirmed" count={solid[0].corroboration_count} />
-                ) : undefined
-              }
-            >
-              {solid.length > 0 ? (
-                <ul className="divide-y divide-line/60">
-                  {solid.map((c) => (
-                    <ClaimRow key={c.claim_id} claim={c} />
-                  ))}
-                </ul>
-              ) : (
-                <p className="text-sm text-ink-faint">
-                  Nothing confirmed here yet — see the community tray below.
-                </p>
-              )}
-              <ContestedFact claims={contested} />
-              <CommunityTray claims={single} />
-            </Card>
-          </div>
-        );
-      })}
-
-      {/* ---------- what they ask ---------- */}
-      {technical.length > 0 && (
-        <div className="mt-6">
-          <Card title="What they ask" icon="💻">
-            <TopicFrequencyBars claims={technical} />
-            <p className="mt-2 text-xs text-ink-faint">
-              Counts, not percentages — the sample is small and we would rather
-              show you its size than round it into false confidence.
-            </p>
-          </Card>
-        </div>
-      )}
-
-      {/* ---------- experiences ---------- */}
-      {page.experiences.length > 0 && (
-        <div className="mt-6">
-          <Card title={`Student experiences (${page.experiences.length})`} icon="🎓">
-            <div className="space-y-3">
-              {page.experiences.map((e) => (
-                <ExperienceCard
-                  key={e.submission_id}
-                  experience={e}
-                  busy={helpful.isPending}
-                  onHelpful={() =>
-                    helpful.mutate({ submissionId: e.submission_id, candidateId })
-                  }
-                />
-              ))}
-            </div>
-          </Card>
-        </div>
-      )}
-
-      {/* ---------- company says vs students report ---------- */}
-      {(culture.length > 0 || page.ratings.length > 0) && (
-        <div className="mt-6">
-          <CompanySaysVsStudentsReport
-            companyClaims={culture.filter((c) => c.stance === "company_stated")}
-            studentClaims={culture.filter((c) => c.stance === "fact")}
-            ratings={page.ratings}
+      <div className="mt-8">
+        <StatRail>
+          <Stat
+            value={page.report_count}
+            label={page.report_count === 1 ? "student report" : "student reports"}
+            sub={page.data_sufficiency}
+            tone={page.report_count >= 3 ? "confirmed" : "reported"}
           />
-        </div>
-      )}
-
-      {/* ---------- talking points ---------- */}
-      {page.talking_points.length > 0 && (
-        <div className="mt-6">
-          <Card title="What you can talk about" icon="🗣️">
-            <p className="mb-2 text-xs text-ink-soft">
-              Suggested framing only. Every company fact below is linked to a
-              source — the wording is ours, the knowledge is theirs.
-            </p>
-            <div className="space-y-3">
-              {page.talking_points.map((tp) => (
-                <div key={tp.id} className="rounded border border-line p-3">
-                  <p className="font-medium text-ink">“{tp.prompt}”</p>
-                  <p className="mt-1 text-sm text-ink-soft">→ {tp.suggested_angle}</p>
-                  {tp.likely_followups.length > 0 && (
-                    <ul className="mt-1 text-xs text-ink-faint">
-                      {tp.likely_followups.map((f, i) => (
-                        <li key={i}>↳ likely follow-up: {f}</li>
-                      ))}
-                    </ul>
-                  )}
-                </div>
-              ))}
-            </div>
-          </Card>
-        </div>
-      )}
-
-      {/* ---------- official blocks ---------- */}
-      {OFFICIAL_BLOCKS.some((k) => page.fact_blocks[k]?.claims.length) && (
-        <div className="mt-6">
-          <Card title="About the company" icon="🏢">
-            {OFFICIAL_BLOCKS.map((kind) => {
-              const block = page.fact_blocks[kind];
-              if (!block || block.claims.length === 0) return null;
-              return (
-                <div key={kind} className="mb-3">
-                  <h3 className="text-xs font-semibold tracking-wide text-ink-soft uppercase">
-                    {BLOCK_TITLE[kind]}
-                  </h3>
-                  <ul className="divide-y divide-line/60">
-                    {block.claims.map((c) => (
-                      <ClaimRow key={c.claim_id} claim={c} />
-                    ))}
-                  </ul>
-                </div>
-              );
-            })}
-          </Card>
-        </div>
-      )}
-
-      {/* ---------- preparation ----------
-          When M04 is down we render DegradedSection IN PLACE of this block,
-          never an empty card next to it: a gap with no explanation is exactly
-          the failure this is meant to prevent. */}
-      <div className="mt-6">
-        {!page.preparation && preparationBlockedBy ? (
-          <DegradedSection title="Your preparation" icon="🎯" needs={preparationBlockedBy}>
-            Everything above is from student reports and does not depend on it.
-          </DegradedSection>
-        ) : (
-        <Card title="Your preparation" icon="🎯">
-          {page.preparation ? (
-            <>
-              <ul className="space-y-1">
-                {Object.entries(page.preparation.per_topic).map(([topic, score]) => (
-                  <li key={topic} className="flex items-center gap-2">
-                    <span className="w-32 shrink-0 text-sm capitalize">{topic}</span>
-                    <span className="h-2 flex-1 overflow-hidden rounded-full bg-line/60">
-                      <span
-                        className="block h-full rounded-full bg-confirmed"
-                        style={{ width: `${Math.round(score * 100)}%` }}
-                      />
-                    </span>
-                    <span className="tabular w-10 text-right text-xs text-ink-soft">
-                      {Math.round(score * 100)}%
-                    </span>
-                  </li>
-                ))}
-              </ul>
-              {page.preparation.weakest.length > 0 && (
-                <p className="mt-2 text-sm text-ink">
-                  Main gap:{" "}
-                  <strong className="capitalize">{page.preparation.weakest[0]}</strong>
-                </p>
-              )}
-            </>
-          ) : (
-            <p className="text-sm text-ink-soft">
-              Not enough reports for this drive yet — we need at least three
-              before comparing you against its bar. We would rather show nothing
-              than a number we cannot stand behind.
-            </p>
-          )}
-        </Card>
-        )}
+          <Stat value={rounds ?? "—"} label="rounds reported" sub={rounds ? "from the corpus" : "not reported"} />
+          <Stat value={cutoff ?? "—"} label="stated cutoff" sub={cutoff ? "company stated" : "not stated"} />
+          <Stat value={confirmed} label="confirmed facts" sub="two or more sources" tone="muted" />
+        </StatRail>
       </div>
 
-      <p className="mt-6 text-xs text-ink-faint">
-        Assembled {relativeDays(page.assembled_at)}. Something look wrong?
-        Reporting it is the fastest way to fix it for the next student.
-      </p>
-    </Layout>
+      <div className="mt-10">
+        <WithRail
+          rail={
+            <>
+              {page.start_here && (
+                <Panel tone="brand" className="p-4">
+                  <p className="rule-label text-brand">Start here</p>
+                  <h2 className="mt-1.5 text-sm font-semibold text-ink">
+                    {page.start_here.headline}
+                  </h2>
+                  <p className="mt-1 text-sm text-ink-soft">{page.start_here.detail}</p>
+                  <Btn className="mt-3.5 w-full" size="sm">
+                    {page.start_here.cta_label} →
+                  </Btn>
+                </Panel>
+              )}
+
+              <Panel className="p-4">
+                <p className="rule-label">Add to the corpus</p>
+                <p className="mt-1.5 text-sm text-ink-soft">
+                  Three minutes of your time is the whole reason the next batch has anything to
+                  read.
+                </p>
+                <Link
+                  to={`/companies/${companyId}/submit`}
+                  className="mt-3 inline-flex w-full items-center justify-center rounded-md border border-line-strong px-3 py-1.5 text-sm font-medium text-ink transition-colors hover:bg-surface-sunken"
+                >
+                  I gave this drive
+                </Link>
+              </Panel>
+
+              {page.ratings.length > 0 && (
+                <Panel className="p-4">
+                  <p className="rule-label">How it felt</p>
+                  <ul className="mt-2 space-y-1.5">
+                    {page.ratings.map((rating) => (
+                      <li key={rating.aspect} className="flex items-baseline gap-2 text-sm">
+                        <span className="flex-1 truncate capitalize text-ink-soft">
+                          {rating.aspect.replace(/_/g, " ")}
+                        </span>
+                        <span className="font-medium text-ink" data-numeric>
+                          {rating.mean.toFixed(1)}
+                        </span>
+                        <span className="provenance" data-numeric>
+                          n={rating.count}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                </Panel>
+              )}
+            </>
+          }
+        >
+          {page.data_sufficiency === "none" && (
+            <Empty
+              title="We don't have much on this company yet"
+              action={
+                <>
+                  <Link
+                    to={`/companies/${companyId}/submit`}
+                    className="rounded-md bg-brand px-3.5 py-1.5 text-sm font-medium text-white hover:bg-brand-hover"
+                  >
+                    Add your experience
+                  </Link>
+                  <Btn
+                    variant="secondary"
+                    onClick={() => navigator.clipboard?.writeText(window.location.href)}
+                  >
+                    Copy link for your seniors
+                  </Btn>
+                </>
+              }
+            >
+              <p>
+                What we'd normally show: round structure, topic frequencies, HR questions,
+                cutoffs. We would rather tell you that than invent it.
+              </p>
+            </Empty>
+          )}
+
+          {page.data_sufficiency === "thin" && (
+            <p className="rounded-panel border border-reported-line bg-reported-soft px-4 py-3 text-sm text-ink-soft">
+              <strong className="font-medium text-ink">
+                Only {page.report_count} report so far.
+              </strong>{" "}
+              Treat everything below as one person's experience, not the pattern.
+            </p>
+          )}
+
+          {process.length > 0 && (
+            <Section
+              label="From the corpus"
+              title={BLOCK_TITLE.process}
+              meta={`${process[0].corroboration_count} reports · ${relativeDays(
+                process[0].freshest_source_at,
+              )}`}
+            >
+              <ProcessStepper claims={process} />
+              <div className="mt-4">
+                <ContestedFact claims={splitByState(process).contested} />
+                <CommunityTray claims={splitByState(process).single} />
+              </div>
+            </Section>
+          )}
+
+          {(["eligibility", "compensation", "tips"] as const).map((kind) => {
+            const block = page.fact_blocks[kind];
+            if (!block || block.claims.length === 0) return null;
+            const { solid, single, contested } = splitByState(block.claims);
+            return (
+              <Section
+                key={kind}
+                title={BLOCK_TITLE[kind]}
+                meta={relativeDays(block.freshest_source_at ?? page.assembled_at)}
+              >
+                {solid.length > 0 ? (
+                  <ul className="divide-y divide-line">
+                    {solid.map((claim) => (
+                      <ClaimRow key={claim.claim_id} claim={claim} />
+                    ))}
+                  </ul>
+                ) : (
+                  <p className="text-sm text-ink-faint">
+                    Nothing confirmed here yet — see the community tray below.
+                  </p>
+                )}
+                <ContestedFact claims={contested} />
+                <CommunityTray claims={single} />
+              </Section>
+            );
+          })}
+
+          {(["products", "tech_stack", "recent_work", "locations"] as const).some(
+            (kind) => page.fact_blocks[kind]?.claims.length,
+          ) && (
+            <Section label="Official material" title="About the company">
+              <div className="space-y-5">
+                {(["products", "tech_stack", "recent_work", "locations"] as const).map((kind) => {
+                  const block = page.fact_blocks[kind];
+                  if (!block || block.claims.length === 0) return null;
+                  return (
+                    <div key={kind}>
+                      <p className="rule-label">{BLOCK_TITLE[kind]}</p>
+                      <ul className="mt-1 divide-y divide-line">
+                        {block.claims.map((claim) => (
+                          <ClaimRow key={claim.claim_id} claim={claim} />
+                        ))}
+                      </ul>
+                    </div>
+                  );
+                })}
+              </div>
+            </Section>
+          )}
+
+          <Section
+            title="Your preparation"
+            meta={preparationBlockedBy ? "needs M04" : undefined}
+            action={
+              page.preparation ? (
+                <Link
+                  to={`/companies/${companyId}/prep`}
+                  className="text-sm font-medium text-brand hover:underline"
+                >
+                  Open →
+                </Link>
+              ) : undefined
+            }
+          >
+            {preparationBlockedBy ? (
+              <p className="rounded-panel border border-reported-line bg-reported-soft px-4 py-3 text-sm text-ink-soft">
+                {preparationBlockedBy.explanation}
+              </p>
+            ) : page.preparation ? (
+              <p className="text-sm text-ink-soft">
+                Your weakest topic for this company is{" "}
+                <strong className="font-medium text-ink capitalize">
+                  {page.preparation.weakest[0]}
+                </strong>
+                , across {page.preparation.based_on_reports} reports.
+              </p>
+            ) : (
+              <p className="text-sm text-ink-soft">
+                Not enough reports for this drive yet — we need at least three before comparing
+                you against its bar. We would rather show nothing than a number we cannot stand
+                behind.
+              </p>
+            )}
+          </Section>
+        </WithRail>
+      </div>
+    </CompanyShell>
   );
 }

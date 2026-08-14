@@ -11,19 +11,29 @@ frontend talks to. Identical behaviour either way. Ports: PORTS.txt.
 
 from __future__ import annotations
 
+import logging
 from contextlib import asynccontextmanager
 
-from ai_core.db import create_all
+from ai_core.db import create_all, engine
 from ai_core.modules_meta import ModuleStatus, module_status
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from .router import router
+from .schema import ensure_schema
+
+log = logging.getLogger("uvicorn.error")
 
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
+    # create_all() creates missing TABLES and ignores tables that already
+    # exist, so a model that gained a field leaves an older dev.db one column
+    # short and the next query 500s. ensure_schema() adds those columns.
+    # Additive only - see schema.py.
     create_all()
+    for change in ensure_schema(engine):
+        log.info("schema: added missing column %s", change)
     yield
 
 

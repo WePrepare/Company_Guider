@@ -9,7 +9,7 @@
 import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 
-import { Layout } from "@ai/core";
+import { AppShell } from "../ui/AppShell";
 import { useSubmitExperience } from "../api";
 import { ROUND_LABEL, type Outcome, type RoundKind, type SubmittedRoundIn } from "../types";
 
@@ -120,7 +120,7 @@ export function SubmissionFormPage() {
     "w-full rounded border border-line bg-surface-raised px-2 py-1.5 text-sm text-ink";
 
   return (
-    <Layout>
+    <AppShell>
       <Link to={`/companies/${companyId}`} className="text-sm text-brand hover:underline">
         ← back to the company page
       </Link>
@@ -385,6 +385,6 @@ export function SubmissionFormPage() {
           {submit.isPending ? "Submitting…" : "Submit"}
         </button>
       </form>
-    </Layout>
+    </AppShell>
   );
 }

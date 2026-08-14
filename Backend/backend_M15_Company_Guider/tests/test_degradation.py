@@ -90,9 +90,9 @@ def test_missing_upstream_is_announced_not_silent(session, company):
     _seed(session, company)
     page = service.get_company_page(session, company.id, deps=_registry())
 
-    assert len(page.degraded) == 1
-    degraded = page.degraded[0]
-    assert degraded.needs_module == "M04"
+    by_module = {d.needs_module: d for d in page.degraded}
+    assert "M04" in by_module
+    degraded = by_module["M04"]
     assert degraded.feature == "Your preparation"
     assert "M04" in degraded.explanation
     # The explanation must be a sentence a student can act on, not a code.
@@ -107,11 +107,35 @@ def test_preparation_is_omitted_when_m04_is_down(session, company):
     assert page.degraded
 
 
-def test_nothing_is_degraded_when_no_registry_is_supplied(session, company):
-    """A module with no declared upstreams must not claim to be degraded."""
+def test_no_upstream_registry_degrades_nothing_but_generation(session, company):
+    """A module with no declared upstreams must not claim to be degraded.
+
+    Except for generation, which has an input of its own: with no model access
+    the talking-point block is off, and saying so is the same obligation as
+    naming a missing module. See test_llm_absence_is_announced_like_a_module.
+    """
     _seed(session, company)
     page = service.get_company_page(session, company.id)
-    assert page.degraded == []
+    assert [d.needs_module for d in page.degraded] == ["LLM"]
+
+
+def test_llm_absence_is_announced_like_a_missing_module(session, company):
+    """No API key is an absent input, not a broken feature.
+
+    Same shape, same banner, same obligation: name what is missing, say what it
+    costs, and leave the rest of the page alone. The facts on this page never
+    came from a model, and the explanation has to say so — otherwise a student
+    reads "model unavailable" and doubts everything above it.
+    """
+    _seed(session, company)
+    page = service.get_company_page(session, company.id)
+
+    degraded = next(d for d in page.degraded if d.needs_module == "LLM")
+    assert degraded.feature == "Interview talking points"
+    assert "student reports" in degraded.explanation
+    # Everything that never needed a model is untouched.
+    assert page.fact_blocks[BlockKind.process].claims
+    assert page.experiences
 
 
 def test_optional_upstream_down_is_not_a_module_failure():
@@ -127,8 +151,9 @@ def test_http_page_carries_degraded(client, company):
 
     body = client.get(f"/v1/companies/{company.id}/page").json()
     assert "degraded" in body
-    # M04 and M02 are declared in module.json and are not running in tests.
-    assert {d["needs_module"] for d in body["degraded"]} == {"M04", "M02"}
+    # M04 and M02 are declared in module.json and are not running in tests;
+    # LLM is degraded because no API key is configured in CI.
+    assert {d["needs_module"] for d in body["degraded"]} == {"M04", "M02", "LLM"}
     for d in body["degraded"]:
         assert d["explanation"]
         assert d["needs_module_name"]

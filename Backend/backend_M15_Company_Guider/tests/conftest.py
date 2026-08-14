@@ -23,6 +23,79 @@ from backend_M15_Company_Guider.models import (
 )
 
 
+class StubLLM:
+    """A language model that is not one.
+
+    Every test in this suite runs offline. Not as a convenience — as a
+    property: `llm.get_llm()` returns `NullLLM` without a key, so a test that
+    accidentally reached the network would be testing a code path that the
+    module treats as optional, and would fail on a marker's laptop.
+
+    Records what it was asked, so the schema handed to the model can be
+    asserted on directly. That is where the safety lives: `grounding_claim_ids`
+    is constrained to an enum of real claim ids, which is why a hallucinated id
+    cannot be produced rather than merely being caught.
+    """
+
+    name = "stub"
+
+    def __init__(
+        self,
+        payload: dict | None = None,
+        *,
+        by_job: dict[str, dict] | None = None,
+        ok: bool = True,
+        reason: str = "",
+    ):
+        self.payload = payload
+        self.by_job = by_job or {}
+        self.ok = ok
+        self.reason = reason
+        self.calls: list[dict] = []
+
+    def structured(self, *, job, system, user, schema, max_tokens=16_000):
+        from backend_M15_Company_Guider.llm import JOB_EXTRACTION_VALIDATION, LLMResult
+
+        self.calls.append({"job": job, "system": system, "user": user, "schema": schema})
+
+        data = self.by_job.get(job, self.payload)
+        if job == JOB_EXTRACTION_VALIDATION and (data is None or "supported" not in data):
+            # A stub configured with an extraction payload has nothing to say
+            # about entailment. Default to an HONEST validator — one that cites
+            # a real span — so a test about ingestion is not silently a test
+            # about a mis-wired double. Dishonest validators are opt-in, which
+            # is how the citation gate stays meaningful.
+            data = self._honest_validation(user)
+        if data is None:
+            data = {"points": []}
+
+        return LLMResult(
+            ok=self.ok,
+            data=data if self.ok else None,
+            model="stub-model",
+            job=job,
+            reason=self.reason,
+            tokens_in=100,
+            tokens_out=50,
+        )
+
+    @staticmethod
+    def _honest_validation(user: str) -> dict:
+        source = user.split("SOURCE:\n", 1)[-1].split("\n\nFACT:")[0]
+        line = next((ln for ln in source.splitlines() if ln.strip()), "")
+        return {"supported": True, "evidence": line.strip()[:200]}
+
+
+@pytest.fixture(autouse=True)
+def _no_network_llm():
+    """No test may reach a real model. Restores whatever was there afterwards."""
+    from backend_M15_Company_Guider import llm as llm_module
+
+    llm_module.set_llm(llm_module.NullLLM())
+    yield
+    llm_module.set_llm(None)
+
+
 @pytest.fixture(name="engine")
 def engine_fixture():
     engine = create_engine(

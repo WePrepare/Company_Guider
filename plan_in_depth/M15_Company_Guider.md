@@ -1150,3 +1150,124 @@ generated factual prose + char-span fact links + NLI validation · broad allowli
 7. **Should helpfulness votes affect claim confidence?** Tempting and wrong. A narrative can be helpful *because* it is an outlier — a warning that the process changed. Recommendation: **helpfulness orders experience cards and nothing else.** It must never feed the promotion rule.
 8. **How aggressively do we refresh `recent_work`?** A 14-day TTL across 150 companies is a lot of fetches for a block that is mostly used by the talking-points generator. Recommendation: **refresh lazily on page view, plus a scheduled sweep for companies with an upcoming drive.** Freshness matters where a drive is imminent and nowhere else.
 9. **Share-alike obligations from CC BY-SA ingestion.** Stack Exchange content is the largest clean question source available, and its licence propagates. Recommendation: **ingest it, record it, isolate it in M5, and get the faculty advisor's sign-off before the pilot** — this is a publication question as much as an engineering one (§6.8b).
+
+---
+
+## 17. Build amendments
+
+Recorded here because this repo's rule is that the spec changes first. Each entry names the section it amends and why the behaviour differs from what Â§1â€“16 described. Nothing below relaxes a rule; two of them tighten one.
+
+### 17.1 Â§6.6 â€” the talking-point prompt is evidence, not generation
+
+Â§6.6 showed the model producing whole talking points, question included. It no longer produces the question.
+
+A talking point is built on a `questions_hr` / `questions_tech` **claim**, named by `TalkingPoint.prompt_claim_id`, and `prompt` is copied verbatim from it. The model chooses *which* reported question to build on and authors only `suggested_angle`, `likely_followups` and `avoid_text`.
+
+The reason is the one Â§6.5 already makes about fact blocks: what a company asks is knowledge, and knowledge comes from the corpus. A model returning a plausible variant of a real question would have authored a fact about this company's process while appearing to obey every other rule. It also makes the block strictly better â€” the question now renders with its own provenance ("asked in 7 reports"), which the original design could not do.
+
+**Generation is bounded by two layers, in this order:**
+
+1. **The response schema.** `prompt_claim_id` and every entry of `grounding_claim_ids` are constrained to a JSON-Schema `enum` of exactly the ids offered in that request. A hallucinated id cannot be returned, rather than being caught afterwards. This degrades to a strong hint on providers that do not enforce schemas (Â§17.5), which is why it is not the only layer.
+2. **Five deterministic screens** in `talking_points.validate_proposal`, applied before anything is stored. A point failing any of them is dropped whole, with the reason recorded â€” nothing is repaired, because a suggestion we had to correct is a suggestion we did not need:
+
+| Screen | Rejects |
+|---|---|
+| prompt offered | a `prompt_claim_id` outside the offered set |
+| grounded | an empty or unoffered `grounding_claim_ids` |
+| fresh | grounding that went stale between selection and write |
+| **ungrounded term** | any digit or mid-sentence proper noun in generated text that appears in no grounding claim |
+| stance | *(reclassifies, never rejects â€” see below)* |
+
+The fourth is the load-bearing one. It is the fact-link idea at the granularity Â§6.6 asks for, and it catches the only failure that matters here: a plausible number or product name the model supplied itself.
+
+**Additions to the data contract** (Â§5), all additive: `TalkingPoint.{prompt_claim_id, avoid_text, avoid_grounding_claim_ids, stance, generated_by, generated_at}` and `RenderedTalkingPoint.{prompt_claim_id, prompt_corroboration, stance, avoid, avoid_grounding_claim_ids}`.
+
+**Stance propagation.** A point grounded *entirely* on `company_stated` claims inherits that stance and renders as "Company says", never with confirmed styling. This closes a gap in the original design: AC-15.7 protected fact blocks from official material being styled as verified, but a talking point built on the same material had no such protection.
+
+**`freshest_grounding_at` is the OLDEST grounding confirmation.** The field name is kept for schema stability. Staleness is decided by the weakest link, because that is the fact that makes the point unsafe to say out loud.
+
+**Selection round-robins across blocks.** Ranking alone gives a bad menu: a four-round drive produces a dozen identically-ranked `technical` claims that crowd out the single `products` and `culture` claim entirely, and the model then writes four variations on "revise arrays". Every block with anything gets its best claim before any block gets its second.
+
+### 17.2 Â§6.8 â€” the validator is two stages, and the second one must cite
+
+Â§6.8 specified "extraction re-checked against its source text". The implementation splits that in two, cheap first, and the ordering is the design:
+
+1. **Deterministic, before any model call.** Every value in the extracted JSON must appear in the source under normalisation â€” number words ("sixty percent") included, and phrase-backed fields like `backlogs_allowed: 0` matched against a trigger table because "no active backlogs" contains no digit. A number that is not on the page fails here, costs nothing, and never reaches a model. This alone catches the failure Â§6.8 names.
+2. **Entailment with a citation we verify.** The validator must return `evidence`: an exact span of the source. We then check that it really is a substring. If it is not, validation fails regardless of what the model answered.
+
+That inversion is the point. We are not trusting the validator's judgement; we require a citation and check it ourselves. Model capability is therefore deliberately not load-bearing, which is what makes the cheap tier correct here rather than a compromise.
+
+**The extractor returns structured fields only and never writes a sentence.** `Claim.text` on the official path is rendered from those fields by a template in `ingest/extract.py`. AC-15.5 â€” no model-authored text in a fact block â€” therefore holds structurally on the official path exactly as it does on the corpus path: there is no prose to police because there is no prose. Every string field must additionally be a span of the source, so a string that reaches a student is the company's own wording, quoted.
+
+**Degraded validation.** With no model access, stage 1 still runs and an extraction stands on it, with the excerpt drawn from the source. Blocking ingestion entirely and waving it through are both worse than running the weaker-but-real check and saying so.
+
+**New tables** (Â§5): `m15_fetch_log` (every outbound request, including the refusals â€” the rate limit and quota are computed from these rows, so a fetch that was not logged did not happen), `m15_takedown` (with `blocks_refetch`, because deleting rows alone would be undone by the next nightly run), `m15_model_call` and `m15_generation_run`.
+
+### 17.3 Â§7 â€” new endpoints
+
+```
+POST /v1/admin/companies/{id}/talking-points/generate    returns the run record
+GET  /v1/admin/fetch-log?domain=                         every request, incl. refusals
+GET  /v1/admin/model-calls                               tokens and cost per call
+```
+
+`GET/PUT /v1/admin/companies/{id}/official`, `POST /v1/admin/companies/{id}/official/fetch` and `POST /v1/admin/takedown` are as specified in Â§7 and are now implemented.
+
+### 17.4 Â§8 â€” the UI is a rail and six routes
+
+Â§8 described one company page. It is now six, because every screen except search is *about* one company and a single scrolling page made the student scroll past five sections to reach the one they came for.
+
+```
+/companies                      search, with report counts before you click
+/companies/:id                  overview: START HERE, stat rail, process
+/companies/:id/questions        topics by count, questions with provenance
+/companies/:id/prep             coverage vs this drive, talking points
+/companies/:id/experiences      the corpus, verbatim
+/companies/:id/submit           the submission form
+/companies/:id/sources          curated official sources + request log
+```
+
+A persistent rail holds the company and its sections; `âŒ˜K` searches companies from anywhere. A section the data cannot support is **dimmed with a reason** rather than hidden â€” a hidden link teaches nothing, a dimmed one that says "needs three reports" teaches what the product is waiting for.
+
+The provenance components stay imported from `@ai/core`: what a sourced fact looks like is a platform contract and a nineteenth copy is how it drifts. Layout and chrome are module-local, so the design can move without a version bump in another repo.
+
+### 17.5 Â§11 â€” provider and tier
+
+Tier assignment is a config value, not a code change (master plan Â§47.1 routing rule 4). Resolution order is Anthropic â†’ NVIDIA NIM â†’ Groq â†’ nothing, and with two OpenAI-compatible providers configured they **split by job** rather than one winning: generation to the strongest model available, extraction and validation to the cheap fast one. A provider that fails at transport level fails over to the other, with a warning â€” a silent failover is how you do not notice a provider has been dead for a week.
+
+Two constraints worth writing down because they are invisible until they bite:
+
+- **Schema enforcement varies by model.** `llama-3.3-70b-versatile` and `llama-3.1-8b-instant` reject `response_format: json_schema`; `openai/gpt-oss-120b` enforces it. On a model without enforcement, Â§17.1's first layer degrades from structural to advisory and the five screens carry the whole load. They do â€” but a wall is better than a net, so generation is pointed at a model that enforces.
+- **`max_tokens` counts toward the per-minute token limit whether or not it is used.** An optimistic ceiling is not headroom; it is a 413 that reads as "the request was too large" when the request was tiny.
+
+**No model access is a degradation, not a failure.** `CompanyPage.degraded` carries an `LLM` entry with the same shape as a missing upstream module, and the explanation says that the facts on the page never came from a model â€” otherwise a student reads "model unavailable" and doubts everything above it.
+
+### 17.6 Â§12/Â§13 â€” new gates
+
+Twenty-two release gates were added to the thirteen in Â§13.
+
+| Gate | Asserts |
+|---|---|
+| AC-15.6b | Sweep 100 adversarial proposals; no ungrounded term, invented id or model-authored question survives |
+| AC-15.6d | A talking point's question is always a claim, copied |
+| AC-15.6e | A stored point is still suppressed when its grounding later ages out |
+| AC-15.7b | A point grounded only on `company_stated` claims renders as an attribution |
+| AC-15.8aâ€“h | robots.txt first and honoured on careers paths Â· curated domains only Â· no login-walled content Â· 1 req/domain/10s Â· 200/day/domain Â· User-Agent with a contact URL or no fetch Â· excerpt â‰¤300 chars and no page copies Â· no personal data Â· takedown purges and blocks re-fetch |
+| AC-15.9a | An invented number is rejected before any model is called |
+| AC-15.9b | A validator that cannot quote the source fails, whatever it answered |
+| AC-15.9c | A failed validation never renders |
+
+### 17.7 Schema repair on startup
+
+`create_all()` creates missing tables and never alters an existing one, so every field added to a model left every existing database one column short and the next query died. The service now diffs its models against the live database on startup and adds what is missing, backfilling existing rows.
+
+**Additive only** â€” never a drop, rename or retype, because those lose data and this repo's contract is additive anyway: `GET /v1/companies/{id}/page` is read by five modules. Postgres gets Alembic; this is the SQLite development path.
+
+A service that cannot boot against its own older data is not a service you can deploy, and "re-seed" is not a migration strategy.
+
+### 17.8 Credentials
+
+`required_keys.txt` (committed, dummy values, one line per key saying what it buys) and `keys.txt` (real, gitignored) live at the repo root so every module reads the same file. Values already in the environment win, so CI and deployment need no file.
+
+Providers that hand out **per-key** rate limits make a pool of keys a pool of quota, so comma-separated keys are round-robined. It is deliberately not smarter than that: a key that starts failing is a problem to see in the logs, not to route around silently.
+

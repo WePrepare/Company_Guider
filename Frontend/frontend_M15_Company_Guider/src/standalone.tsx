@@ -12,7 +12,10 @@ import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
 import { m15Routes } from "./routes";
-import "@ai/core/styles.css";
+// One stylesheet, on purpose: theme.css imports @ai/core/styles.css itself so
+// Tailwind sees a single entry graph and generates utilities from both token
+// sets. Importing them separately here silently drops half the utilities.
+import "./ui/theme.css";
 
 const queryClient = new QueryClient({
   defaultOptions: {
