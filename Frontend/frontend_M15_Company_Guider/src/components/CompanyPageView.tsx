@@ -14,10 +14,17 @@
 
 import { Link, useParams } from "react-router-dom";
 
-import { ClaimRow, CommunityTray, ContestedFact, DependencyAlert, relativeDays } from "@ai/core";
+import {
+  ClaimRow,
+  CommunityTray,
+  CompanySaysVsStudentsReport,
+  ContestedFact,
+  DependencyAlert,
+  relativeDays,
+} from "@ai/core";
 import { useCompanyPage } from "../api";
 import { BLOCK_TITLE, type CompanyPage, type RenderedClaim } from "../types";
-import { Btn, Empty, Panel, Section, Stat, StatRail, WithRail } from "../ui/primitives";
+import { Btn, BtnLink, Empty, Panel, Section, Stat, StatRail, WithRail } from "../ui/primitives";
 import { CompanyShell, CompanyShellFallback } from "./CompanyShell";
 import { localCandidateId } from "./candidate";
 
@@ -137,9 +144,9 @@ export function CompanyPageView() {
                     {page.start_here.headline}
                   </h2>
                   <p className="mt-1 text-sm text-ink-soft">{page.start_here.detail}</p>
-                  <Btn className="mt-3.5 w-full" size="sm">
+                  <BtnLink to={page.start_here.cta_target} className="mt-3.5 w-full" size="sm">
                     {page.start_here.cta_label} →
-                  </Btn>
+                  </BtnLink>
                 </Panel>
               )}
 
@@ -255,6 +262,44 @@ export function CompanyPageView() {
                 )}
                 <ContestedFact claims={contested} />
                 <CommunityTray claims={single} />
+              </Section>
+            );
+          })}
+
+          {/* §6.2b — the comparison only we can show. Neither side is presented
+              as the truth: the company's own words sit beside what students who
+              sat the drive actually rated, and the student decides. Rendering
+              only the official half would make us the employer-brand channel
+              (Trap 8); rendering only the student half would throw away the
+              one block where the contrast IS the information. */}
+          {(["culture", "growth"] as const).map((kind) => {
+            const block = page.fact_blocks[kind];
+            const claims = block?.claims ?? [];
+            const companyClaims = claims.filter((c) => c.stance === "company_stated");
+            const studentClaims = claims.filter((c) => c.stance !== "company_stated");
+            // Ratings belong to culture: they are how students answer the
+            // mentorship claim. Growth has no Likert equivalent.
+            const ratings = kind === "culture" ? page.ratings : [];
+
+            if (claims.length === 0 && ratings.length === 0) return null;
+
+            return (
+              <Section
+                key={kind}
+                label="Official material ↔ the corpus"
+                title={BLOCK_TITLE[kind]}
+                meta={relativeDays(block?.freshest_source_at ?? page.assembled_at)}
+              >
+                <CompanySaysVsStudentsReport
+                  companyClaims={companyClaims}
+                  studentClaims={studentClaims}
+                  ratings={ratings}
+                />
+                <p className="provenance mt-2">
+                  A careers page is authoritative about what the company says, and near-zero
+                  evidence about whether it is true. Both halves are shown; neither is marked
+                  confirmed.
+                </p>
               </Section>
             );
           })}

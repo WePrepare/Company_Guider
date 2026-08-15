@@ -526,3 +526,62 @@ def _sources():
     from sqlmodel import select
 
     return select(ClaimSource).where(ClaimSource.source_type == SourceType.official)
+
+
+# ─────────────────────────────────────────────────────────────
+#  MIS-EXTRACTION MUST DROP THE FACT, NEVER STOP THE RUN
+# ─────────────────────────────────────────────────────────────
+
+
+def test_a_non_numeric_number_is_dropped_not_raised():
+    """A revenue figure filed as a salary is a mis-extraction, not a crash.
+
+    Real regression: a page offered `package_lpa: "Rs 2,264 crores"`, `float()`
+    raised inside the renderer, and an ingestion run ended with sixty companies
+    still unfetched. §12 names mis-extraction as the realistic failure of the
+    official path — so it has to be survivable by design, not by luck.
+    """
+    assert not extract._types_match(
+        BlockKind.compensation, {"package_lpa": "\u20b92,264 crores"}
+    )
+    assert extract._types_match(BlockKind.compensation, {"package_lpa": 6.5})
+    assert extract._types_match(BlockKind.compensation, {"package_lpa": None})
+    # A string field given a number is the same error in the other direction.
+    assert not extract._types_match(BlockKind.products, {"name": 42})
+
+
+def test_the_renderer_never_raises_on_a_bad_value():
+    """Second lock on the same door: rendering a sentence is not a place to raise."""
+    assert extract._number("\u20b92,264 crores") == "\u20b92,264 crores"
+    assert extract._number(6.5) == "6.5"
+    assert extract._number(60) == "60"
+
+
+def test_a_bad_fact_does_not_take_its_page_down(session, company, transport, monkeypatch):
+    """The good facts on the same page still land."""
+    monkeypatch.setenv("M15_CONTACT_URL", "https://example.edu/contact")
+    session.add(
+        OfficialSources(
+            company_id=company.id,
+            official_domain="acme.com",
+            careers_url="https://acme.com/careers",
+        )
+    )
+    session.commit()
+
+    poisoned = StubLLM(
+        by_job={
+            llm.JOB_EXTRACTION: {
+                "facts": [
+                    {"block": "compensation", "package_lpa": "\u20b92,264 crores"},
+                    {"block": "products", "name": "Widget"},
+                ]
+            }
+        }
+    )
+    report = pipeline.ingest_company(
+        session, company.id, transport=transport, client=poisoned
+    )
+
+    assert report is not None
+    assert report.facts_extracted == 1  # the bad one never became a fact

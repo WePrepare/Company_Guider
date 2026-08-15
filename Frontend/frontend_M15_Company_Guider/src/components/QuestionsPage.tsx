@@ -8,13 +8,21 @@
  * The questions themselves render verbatim with their own provenance, and
  * single-source ones stay in the community tray — a rumour must never look
  * like an established fact (AC-15.4).
+ *
+ * **Order comes from the backend, weighted by this student's own gaps** (§6.9).
+ * What arrives is an ordering, a `matches_gap` flag and a reason in words —
+ * never the score behind it, because a `0.72` beside a question is confidence,
+ * trust weights and corroboration arithmetic all at once (§6.4). Gap-matched
+ * questions lead their section under their own heading rather than being
+ * silently floated: a student who cannot see *why* the order changed learns
+ * nothing from it.
  */
 
 import { useParams } from "react-router-dom";
 
 import { ClaimRow, CommunityTray, ContestedFact, relativeDays } from "@ai/core";
 import { useCompanyPage } from "../api";
-import type { CompanyPage, RenderedClaim } from "../types";
+import type { CompanyPage, RankedQuestion, RenderedClaim } from "../types";
 import { CountBar, Empty, Panel, Section } from "../ui/primitives";
 import { CompanyShell, CompanyShellFallback } from "./CompanyShell";
 import { localCandidateId } from "./candidate";
@@ -30,23 +38,71 @@ function topicCounts(claims: RenderedClaim[]): [string, number][] {
   return [...counts.entries()].sort((a, b) => b[1] - a[1]);
 }
 
-function QuestionList({ claims }: { claims: RenderedClaim[] }) {
-  const solid = claims.filter((c) => c.verification_state === "confirmed");
-  const single = claims.filter((c) => c.verification_state === "reported");
-  const contested = claims.filter((c) => c.verification_state === "contested");
+/** Claim id → its place in the ranking, so a block renders in §6.9's order. */
+function rankIndex(ranked: RankedQuestion[]): Map<string, number> {
+  return new Map(ranked.map((q, index) => [q.claim_id, index]));
+}
+
+function byRank(claims: RenderedClaim[], rank: Map<string, number>): RenderedClaim[] {
+  return [...claims].sort(
+    (a, b) =>
+      (rank.get(a.claim_id) ?? Number.MAX_SAFE_INTEGER) -
+      (rank.get(b.claim_id) ?? Number.MAX_SAFE_INTEGER),
+  );
+}
+
+function QuestionList({
+  claims,
+  ranked,
+}: {
+  claims: RenderedClaim[];
+  ranked: RankedQuestion[];
+}) {
+  const rank = rankIndex(ranked);
+  const gaps = new Map(ranked.filter((q) => q.matches_gap).map((q) => [q.claim_id, q]));
+
+  const ordered = byRank(claims, rank);
+  const solid = ordered.filter((c) => c.verification_state === "confirmed");
+  const single = ordered.filter((c) => c.verification_state === "reported");
+  const contested = ordered.filter((c) => c.verification_state === "contested");
+
+  // Gap-matched questions lead, but only within their own verification group:
+  // personalisation reorders what a student sees first, it never promotes a
+  // one-source rumour out of the community tray (AC-15.4).
+  const yours = solid.filter((c) => gaps.has(c.claim_id));
+  const rest = solid.filter((c) => !gaps.has(c.claim_id));
 
   return (
     <>
-      {solid.length > 0 ? (
+      {yours.length > 0 && (
+        <div className="mb-5 rounded-panel border border-brand-line bg-brand-soft p-3.5">
+          <h4 className="text-xs font-semibold tracking-wide text-brand uppercase">
+            Start with these — your weakest topics
+          </h4>
+          <p className="provenance mt-1">
+            {gaps.get(yours[0].claim_id)?.reason}. Ranked against your skill graph, not against
+            other students.
+          </p>
+          <ul className="mt-2 divide-y divide-line/60">
+            {yours.map((claim) => (
+              <ClaimRow key={claim.claim_id} claim={claim} />
+            ))}
+          </ul>
+        </div>
+      )}
+
+      {rest.length > 0 ? (
         <ul className="divide-y divide-line">
-          {solid.map((claim) => (
+          {rest.map((claim) => (
             <ClaimRow key={claim.claim_id} claim={claim} />
           ))}
         </ul>
       ) : (
-        <p className="text-sm text-ink-faint">
-          Nothing reported by two independent students yet.
-        </p>
+        yours.length === 0 && (
+          <p className="text-sm text-ink-faint">
+            Nothing reported by two independent students yet.
+          </p>
+        )
       )}
       <ContestedFact claims={contested} />
       <CommunityTray claims={single} />
@@ -68,6 +124,8 @@ export function QuestionsPage() {
   const hr = page.fact_blocks.questions_hr?.claims ?? [];
   const topics = topicCounts(technical);
   const max = topics[0]?.[1] ?? 0;
+  const ranked = page.ranked_questions ?? [];
+  const gapCount = ranked.filter((q) => q.matches_gap).length;
 
   return (
     <CompanyShell page={page}>
@@ -79,6 +137,12 @@ export function QuestionsPage() {
           came from a question bank — practice items live in M5 and are never evidence that this
           company asked them.
         </p>
+        {gapCount > 0 && (
+          <p className="provenance mt-2">
+            Ordered for you: {gapCount} {gapCount === 1 ? "question sits" : "questions sit"} on a
+            topic you are weakest on.
+          </p>
+        )}
       </header>
 
       <div className="mt-10 space-y-10">
@@ -107,7 +171,7 @@ export function QuestionsPage() {
             title="Technical questions asked"
             meta={relativeDays(page.fact_blocks.questions_tech?.freshest_source_at ?? page.assembled_at)}
           >
-            <QuestionList claims={tech} />
+            <QuestionList claims={tech} ranked={ranked} />
           </Section>
         )}
 
@@ -116,7 +180,7 @@ export function QuestionsPage() {
             title="HR questions asked"
             meta={relativeDays(page.fact_blocks.questions_hr?.freshest_source_at ?? page.assembled_at)}
           >
-            <QuestionList claims={hr} />
+            <QuestionList claims={hr} ranked={ranked} />
           </Section>
         )}
 

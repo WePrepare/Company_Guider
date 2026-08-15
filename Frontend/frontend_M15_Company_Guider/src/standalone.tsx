@@ -11,6 +11,7 @@ import { createRoot } from "react-dom/client";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
+import { HandoffPage } from "./components/HandoffPage";
 import { m15Routes } from "./routes";
 // One stylesheet, on purpose: theme.css imports @ai/core/styles.css itself so
 // Tailwind sees a single entry graph and generates utilities from both token
@@ -29,6 +30,14 @@ createRoot(document.getElementById("root")!).render(
       <BrowserRouter>
         <Routes>
           {m15Routes}
+          {/* The practice handoffs (§6.10) belong to M06/M05/M16. These routes
+              exist HERE and not in `m15Routes` on purpose: inside the platform
+              shell those modules own these paths, and a module claiming a
+              sibling's route is how a shell breaks. Standalone, they answer
+              with a page that names the module instead of a blank screen. */}
+          <Route path="/mock" element={<HandoffPage />} />
+          <Route path="/practice" element={<HandoffPage />} />
+          <Route path="/plan" element={<HandoffPage />} />
           <Route path="*" element={<Navigate to="/companies" replace />} />
         </Routes>
       </BrowserRouter>

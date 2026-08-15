@@ -9,6 +9,7 @@
  */
 
 import type { ReactNode } from "react";
+import { Link } from "react-router-dom";
 
 /* ------------------------------------------------------------------ */
 /*  Structure                                                          */
@@ -114,16 +115,10 @@ export function StatRail({ children }: { children: ReactNode }) {
 /*  Controls                                                           */
 /* ------------------------------------------------------------------ */
 
-export function Btn({
-  children,
-  variant = "primary",
-  size = "md",
-  className = "",
-  ...props
-}: React.ButtonHTMLAttributes<HTMLButtonElement> & {
-  variant?: "primary" | "secondary" | "ghost" | "danger";
-  size?: "sm" | "md";
-}) {
+type BtnVariant = "primary" | "secondary" | "ghost" | "danger";
+type BtnSize = "sm" | "md";
+
+function btnClasses(variant: BtnVariant, size: BtnSize, className: string): string {
   const base =
     "inline-flex items-center justify-center gap-1.5 rounded-md font-medium " +
     "transition-[background-color,border-color,color] duration-150 " +
@@ -135,10 +130,51 @@ export function Btn({
     danger: "border border-contested-line bg-contested-soft text-contested hover:border-contested",
   };
   const sizes = { sm: "px-2.5 py-1 text-xs", md: "px-3.5 py-1.5 text-sm" };
+  return `${base} ${variants[variant]} ${sizes[size]} ${className}`;
+}
+
+export function Btn({
+  children,
+  variant = "primary",
+  size = "md",
+  className = "",
+  ...props
+}: React.ButtonHTMLAttributes<HTMLButtonElement> & {
+  variant?: BtnVariant;
+  size?: BtnSize;
+}) {
   return (
-    <button {...props} className={`${base} ${variants[variant]} ${sizes[size]} ${className}`}>
+    <button {...props} className={btnClasses(variant, size, className)}>
       {children}
     </button>
+  );
+}
+
+/**
+ * A button that is a link, because it navigates.
+ *
+ * The distinction is not cosmetic. Every "practise this" CTA hands off to
+ * another module's route (§6.10), and a handoff rendered as a `<button>` with
+ * no handler is the exact failure this replaced: it looks live, does nothing,
+ * and cannot be middle-clicked, copied or opened in a tab.
+ */
+export function BtnLink({
+  children,
+  to,
+  variant = "primary",
+  size = "md",
+  className = "",
+}: {
+  children: ReactNode;
+  to: string;
+  variant?: BtnVariant;
+  size?: BtnSize;
+  className?: string;
+}) {
+  return (
+    <Link to={to} className={btnClasses(variant, size, className)}>
+      {children}
+    </Link>
   );
 }
 

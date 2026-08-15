@@ -132,6 +132,28 @@ export interface FetchLogRow {
   fetched_at: string;
 }
 
+/**
+ * One reported question in §6.9's order.
+ *
+ * Note what is absent: the score and every term behind it. §6.4 keeps
+ * confidence, trust weights and corroboration arithmetic off the page — a
+ * `0.72` beside a question is all three at once. The ordering, `matches_gap`
+ * and `reason` are what a student is allowed to see.
+ */
+export interface RankedQuestion {
+  claim_id: string;
+  block: BlockKind;
+  text: string;
+  topic: string | null;
+  corroboration_count: number;
+  verification_state: "confirmed" | "reported" | "contested" | "rejected";
+  is_stale: boolean;
+  /** This question's topic is one the candidate is weakest on. */
+  matches_gap: boolean;
+  /** Why it sits here, in words: "your weakest topic — recursion". */
+  reason: string;
+}
+
 export interface PreparationCoverage {
   per_topic: Record<string, number>;
   weakest: string[];
@@ -155,6 +177,8 @@ export interface CompanyPage {
   experiences: RenderedExperience[];
   ratings: RatingAggregate[];
   talking_points: RenderedTalkingPoint[];
+  /** Question blocks in §6.9's order, gap-weighted for this candidate. */
+  ranked_questions: RankedQuestion[];
   start_here: StartHere | null;
   preparation: PreparationCoverage | null;
   assembled_at: string;

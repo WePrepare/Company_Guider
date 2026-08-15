@@ -32,6 +32,7 @@ from .models import (
     ModelCall,
     OfficialSources,
     OfficialSourcesIn,
+    RankedQuestion,
     RatingAggregate,
     RenderedExperience,
     RenderedTalkingPoint,
@@ -189,6 +190,38 @@ def list_talking_points(
     if page is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "company not found")
     return page.talking_points
+
+
+@router.get("/companies/{company_id}/questions", response_model=list[RankedQuestion])
+def list_questions(
+    company_id: uuid.UUID,
+    variant: uuid.UUID | None = None,
+    ranked_for: uuid.UUID | None = None,
+    session: Session = Depends(get_session),
+) -> list[RankedQuestion]:
+    """Reported questions in §6.9's order, weighted by this candidate's gaps.
+
+    Without `ranked_for` — or with M04 down — the gap term is zero for every
+    question and the order falls back to frequency, recency, trust and role
+    match. That is a narrower answer, not a fabricated one: we never invent a
+    profile in order to look personalised (§17.9).
+    """
+    deps = dependency_registry()
+    candidate_theta = None
+    if ranked_for is not None and deps.is_available("M04"):
+        candidate_theta = _fetch_candidate_theta(ranked_for)
+
+    page = service.get_company_page(
+        session,
+        company_id,
+        variant_id=variant,
+        candidate_id=ranked_for,
+        candidate_theta=candidate_theta,
+        deps=deps,
+    )
+    if page is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "company not found")
+    return page.ranked_questions
 
 
 @router.post("/submissions", response_model=SubmissionAccepted, status_code=status.HTTP_201_CREATED)

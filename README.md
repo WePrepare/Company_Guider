@@ -131,6 +131,7 @@ Backend/backend_M15_Company_Guider/
   models.py       §5 data contracts
   trust.py        §6.2 source × block trust, §6.3 TTLs
   verification.py §6.4 promotion rule
+  ranking.py      §6.9 likely-question ranking, weighted by your gaps
   submissions.py  §6.7 the submission pipeline
   assembly.py     §6.5/§6.6 page assembly, talking points
   talking_points.py §6.6 generation: selection, schema, the five screens
@@ -139,8 +140,9 @@ Backend/backend_M15_Company_Guider/
   keys.py         credential loading and multi-key load splitting
   schema.py       additive schema repair on startup
   jobs/           offline runners — nothing here is on a request path
+                  curate.py loads the hand-curated source table
   service.py      orchestration over the database
-  tests/          190 tests, 35 of them release gates
+  tests/          216 tests, 35 of them release gates
 
 Frontend/frontend_M15_Company_Guider/
   src/ui/         the design layer: tokens, app shell, ⌘K, primitives
@@ -162,7 +164,7 @@ objects, so the rules test without a database.
 
 ```bat
 cd Backend
-.venv\Scripts\python -m pytest -q          :: 190 tests
+.venv\Scripts\python -m pytest -q          :: 216 tests
 .venv\Scripts\python -m pytest -m gate -q  :: 35 release gates
 .venv\Scripts\python -m ruff check .
 

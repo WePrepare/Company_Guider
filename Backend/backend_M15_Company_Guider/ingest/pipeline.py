@@ -16,9 +16,11 @@ a company confirming its own marketing (§6.4 step 2).
 
 from __future__ import annotations
 
+import time
 import uuid
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
+from urllib.parse import urlparse
 
 from sqlmodel import Session, select
 
@@ -27,6 +29,7 @@ from ..models import (
     Claim,
     ClaimSource,
     Company,
+    FetchLog,
     GenerationRun,
     OfficialSources,
     SourceType,
@@ -34,7 +37,7 @@ from ..models import (
 from ..trust import is_ingestible, stance_for, ttl_days_for
 from . import extract as extract_module
 from . import validate as validate_module
-from .fetcher import fetch
+from .fetcher import MIN_INTERVAL, fetch
 from .robots import RobotsCache
 
 #: The curated fields, in the order a human fills them in.
@@ -59,6 +62,33 @@ def _utcnow() -> datetime:
     return datetime.now(UTC)
 
 
+def seconds_until_domain_is_free(
+    session: Session, url: str, now: datetime | None = None
+) -> float:
+    """How long to wait before this domain may be fetched again (§6.8).
+
+    The rate limit *refuses* rather than waits, which is right for one request
+    and wrong for a list of them: with a single timestamp for the whole run,
+    every URL after the first was refused as `rate_limited` and a company with
+    four curated pages yielded one. The limiter was doing its job; nobody was
+    pacing the caller.
+    """
+    now = now or _utcnow()
+    domain = urlparse(url).netloc.lower()
+    recent = session.exec(
+        select(FetchLog)
+        .where(FetchLog.domain == domain, FetchLog.ok == True)  # noqa: E712
+        .order_by(FetchLog.fetched_at.desc())  # type: ignore[attr-defined]
+    ).first()
+    if recent is None:
+        return 0.0
+    last = recent.fetched_at
+    if last.tzinfo is None:
+        last = last.replace(tzinfo=UTC)
+    remaining = (last + MIN_INTERVAL - now).total_seconds()
+    return max(remaining, 0.0)
+
+
 def ingest_company(
     session: Session,
     company_id: uuid.UUID,
@@ -67,8 +97,15 @@ def ingest_company(
     robots: RobotsCache | None = None,
     client: llm.LLM | None = None,
     now: datetime | None = None,
+    pace: bool = False,
 ) -> IngestReport | None:
-    """Fetch, extract and validate this company's curated official sources."""
+    """Fetch, extract and validate this company's curated official sources.
+
+    `pace=True` waits out the per-domain interval between URLs instead of
+    letting the limiter refuse them. Off by default so tests, which inject a
+    transport and talk to no real server, stay fast — there is nobody to be
+    polite to in a test. The real job turns it on.
+    """
     now = now or _utcnow()
     company = session.get(Company, company_id)
     if company is None:
@@ -89,13 +126,24 @@ def ingest_company(
 
     for url in urls:
         report.urls_attempted += 1
+
+        # Wait out the per-domain interval rather than spending the URL on a
+        # refusal. The timestamp has to advance with it: a fixed `now` makes
+        # every later check read "0 seconds since the last fetch" forever.
+        fetch_at = now
+        if pace:
+            delay = seconds_until_domain_is_free(session, url, _utcnow())
+            if delay > 0:
+                time.sleep(delay)
+            fetch_at = _utcnow()
+
         outcome = fetch(
             session,
             url,
             official_domain=sources.official_domain,
             transport=transport,
             robots=robots,
-            now=now,
+            now=fetch_at,
         )
         if not outcome.ok:
             report.notes.append(f"{url}: {outcome.reason}")
@@ -189,6 +237,7 @@ def _persist_fact(
         # page copy (§6.8).
         excerpt=(result.evidence or text)[: validate_module.MAX_EXCERPT],
         extraction_validated=result.validated,
+        validation_degraded=result.degraded,
         # Publisher, not page: four pages on one host are one source.
         origin_key=_publisher(url),
     )

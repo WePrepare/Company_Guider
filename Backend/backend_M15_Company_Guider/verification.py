@@ -216,7 +216,21 @@ def verify(
         return result
 
     # 4. Promotion rule.
-    authoritative = [s for s in independent if is_authoritative_for(s.source_type, claim.block)]
+    #
+    # A source whose validation was DEGRADED cannot promote. It passed the
+    # deterministic check — every value it asserts really is on the page — so it
+    # supports its claim and the claim renders as `reported` with its source and
+    # date. What it did not get is the entailment check, and §10 is explicit
+    # that when validation is unavailable we freeze promotion rather than
+    # defaulting to trust: nothing new becomes `confirmed`.
+    #
+    # This is the difference between "we could not check it as hard as usual"
+    # and "we checked it and it failed". The first is a smaller claim; the
+    # second is not a claim at all.
+    fully_validated = [s for s in independent if not s.validation_degraded]
+    authoritative = [
+        s for s in fully_validated if is_authoritative_for(s.source_type, claim.block)
+    ]
     if authoritative:
         result.state = VerificationState.confirmed
         result.reasons.append(
@@ -226,14 +240,18 @@ def verify(
         return result
 
     # Web can never alone produce a confirmed claim, in any block (§6.2).
-    non_web = [s for s in independent if s.source_type is not SourceType.web]
-    if len(independent) >= INDEPENDENT_CORROBORATION_REQUIRED and not non_web:
+    non_web = [s for s in fully_validated if s.source_type is not SourceType.web]
+    if len(fully_validated) >= INDEPENDENT_CORROBORATION_REQUIRED and not non_web:
         result.reasons.append("web-only corroboration cannot confirm")
         return result
 
-    if len(independent) >= INDEPENDENT_CORROBORATION_REQUIRED:
+    if len(fully_validated) >= INDEPENDENT_CORROBORATION_REQUIRED:
         result.state = VerificationState.confirmed
-        result.reasons.append(f"{len(independent)} independent supporting origins")
+        result.reasons.append(f"{len(fully_validated)} independent supporting origins")
+        return result
+
+    if len(independent) > len(fully_validated):
+        result.reasons.append("promotion frozen: validation was degraded for some sources")
         return result
 
     result.reasons.append("single independent source")

@@ -30,6 +30,7 @@ import uuid
 from ai_core.db import engine
 from sqlmodel import Session, select
 
+from .. import keys
 from ..ingest import fetcher, pipeline
 from ..ingest.robots import RobotsCache
 from ..models import Company, OfficialSources
@@ -65,6 +66,12 @@ def main(argv: list[str] | None = None) -> int:
     group.add_argument("--plan", action="store_true", help="print what would be fetched")
     args = parser.parse_args(argv)
 
+    # §17.8 puts credentials in keys.txt and says values already in the
+    # environment win. `load_keys()` honours that, but it only ran inside
+    # `get_llm()` — so this job refused to start over a contact URL that was
+    # sitting in the file the whole time. Load it before the guard reads it.
+    keys.load_keys()
+
     if not args.plan and not os.getenv("M15_CONTACT_URL", "").strip():
         print("M15_CONTACT_URL is not set.")
         print("Official-source fetching identifies itself with a contact URL so a")
@@ -94,7 +101,7 @@ def main(argv: list[str] | None = None) -> int:
 
         print(f"\n  {len(companies)} companies\n")
         for index, company in enumerate(companies):
-            report = pipeline.ingest_company(session, company.id, robots=robots)
+            report = pipeline.ingest_company(session, company.id, robots=robots, pace=True)
             if report is None:
                 continue
             print(

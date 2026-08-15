@@ -1271,3 +1271,76 @@ A service that cannot boot against its own older data is not a service you can d
 
 Providers that hand out **per-key** rate limits make a pool of keys a pool of quota, so comma-separated keys are round-robined. It is deliberately not smarter than that: a key that starts failing is a problem to see in the logs, not to route around silently.
 
+### 17.9 §6.9 — how the five ranking terms resolve against real rows
+
+§6.9 gives the scoring formula and leaves every term undefined against the schema. Each is now resolved as follows, and the choices are recorded because three of them are judgement calls rather than readings of the formula:
+
+| Term | Weight | Resolved as |
+|---|---|---|
+| `frequency_in_corpus` | 0.35 | `corroboration_count` over the largest count in the same block set, so it is 0–1 within *this* company rather than across companies |
+| `recency_weight` | 0.25 | `exp(-months/12)` on the **freshest** source of the claim |
+| `source_trust` | 0.15 | the **highest** `trust_for(source_type, block, age)` among the claim's sources — a claim is as good as its best evidence, not its average |
+| `role_match` | 0.15 | exact variant match `1.0` · company-wide claim `0.5` · claim belonging to a *different* variant `0.0`. With no variant requested the scale inverts: company-wide scores `1.0` and variant-scoped `0.5`, because we do not know which drive the student is sitting |
+| `gap_severity` | ×0.6 | `1 - θ(topic)` from M04, applied as a **multiplier, not a fifth added term** — see §17.9b. **With no M04 the multiplier is 1.0 for every question**, so ranking degrades to the evidence score rather than to an arbitrary order |
+
+### 17.9b §6.9 — the gap multiplies, it does not add
+
+§6.9 wrote personalisation as a fifth additive term, `+ 0.10 · (1 + gap_severity)`. Implemented literally, that term cannot do the job the same section claims for it: with frequency weighted at 0.35, the gap can only reorder questions whose report counts land within ~29% of each other, so *"the questions you're least ready for surface first"* was true only among questions of near-identical frequency.
+
+The fix is the operator, not the weight. **An additive term gives the same absolute lift to a question every student is asked and to one asked once in 2023** — which is backwards, because a gap matters *in proportion to how likely the question is*. Being weak on the topic they always ask is urgent; being weak on a topic that came up once two years ago is not.
+
+```
+likelihood = (0.35·frequency + 0.25·recency + 0.15·trust + 0.15·role) / 0.90
+score      = likelihood × (1 + 0.6 · gap_severity)
+```
+
+The four evidence weights keep §6.9's ratios exactly; dividing by their sum rescales `likelihood` to 0–1 without touching their relative pull. **This is a change of operator, not a retune of the evidence model** — which matters, because the evidence model is the part with a defence behind it.
+
+Raising the gap weight instead was the tempting fix and the wrong one: it would surface questions the company barely asks to a student who happens to be weak on them, which is worse advice than the frequency list it replaced. Multiplying is immune to that by construction — a question at a tenth the likelihood is still at a tenth of it after the boost.
+
+**Why 0.6 is safe to make decisive.** A maximally-weak topic lifts a question up to 1.6×, enough to lead anything up to ~37% less likely than itself. That is a strong boost, and it is safe because **ranking never crosses a verification boundary**: the UI keeps one-source claims in the community tray however well they score (AC-15.4), so the pathological case — a single unconfirmed report personalised to the top of the page — is closed by the tray, not by the weight. Evidence decides which section a question appears in; personalisation only orders within it.
+
+
+**A ranked question exposes an ordering and a reason, never a score.** §6.4 forbids rendering confidence, trust weights and corroboration arithmetic; a `0.72` next to a question is all three at once. `RankedQuestion.reason` carries a phrase — *"your weakest topic"*, *"asked most often"*, *"reported recently"* — and `matches_gap` carries the personalisation the student is allowed to see. The floats stay in the module.
+
+**Ranking never filters.** It orders. A question that ranks last is still rendered, in its verification tray, with its provenance — dropping a low-scoring question would be a silent editorial decision made by a formula.
+
+**Additions to the data contract** (§5), additive: `CompanyPage.ranked_questions: list[RankedQuestion]`, and `RankedQuestion` itself. `fact_blocks` is unchanged: the blocks stay the render contract five modules already read, and ranking rides beside them.
+
+### 17.9c §6.8 — a validator that never answered is not a validator that said no
+
+§17.2 says degraded validation stands on stage 1 "with no model access". The implementation read that as *no key configured*, and treated every other stage-2 failure — a 429, a timeout, a dead provider — as a refusal: `extraction_validated=False`, claim `rejected`, never rendered.
+
+That made **a rate-limited key strictly worse than no key at all.** The identical fact, extracted from the identical page, reached the student when no provider was configured and vanished when one happened to be throttled. A quota exhausted at 11 p.m. is not evidence about a careers page.
+
+Availability failures now take the degraded path, and it is bounded on both sides:
+
+- **The fact survives**, because stage 1 — every value verifiably present in the source — is the check §6.8 actually names, and it really did pass. The excerpt is still a real span of the page.
+- **The fact cannot be promoted.** `ClaimSource.validation_degraded` (additive) stops it reaching `confirmed`, which is §10's existing rule that promotion freezes while validation is unavailable rather than defaulting to trust. It renders as `reported`, with its source and date.
+
+**AC-15.9b is unchanged and is the line this must not cross:** a validator that *answers* and cannot quote the source still fails, whatever it answered. The distinction is between "we could not check it as hard as usual" and "we checked it and it failed" — the first is a smaller claim, the second is not a claim at all.
+
+### 17.9d §6.8 — the rate limit paces the caller; it does not silently spend URLs
+
+`fetch()` refuses a request that arrives inside the 10-second per-domain interval, which is right for one request and wrong for a list of them. `ingest_company` passed a single timestamp to every URL, so after the first success every later URL on that domain read "0 seconds since the last fetch" and was refused as `rate_limited`. **A company with four curated pages yielded one**, and the refusals looked like compliance working rather than a caller that never waited.
+
+The pipeline now waits out the remaining interval and advances the timestamp with it (`pace=True`, on in the job, off in tests where there is no real server to be polite to). The limit is unchanged — it is enforced in exactly one place, as before.
+
+### 17.9e §11 — `max_tokens` is a reservation, not a ceiling
+
+Extraction asked for `max_tokens=4096` to produce a handful of small structured fields. Providers count the reservation toward the per-minute token limit whether or not it is used (§17.5), so on a 6000 TPM tier one extraction reserved most of the minute and the validation call behind it always 429'd — which, before §17.9c, silently deleted the fact.
+
+Extraction now reserves 1024, the same lesson `talking_points.MAX_OUTPUT_TOKENS` already records. Measured on the configured provider, per-key budgets are **independent** (two keys drained separately), so §17.8's key pool really is a quota pool and the two levers compose.
+
+### 17.10 §6.2b — the culture contrast is a page section, not only a claim property
+
+The stance machinery landed in the backend (§6.2, AC-15.7) with no screen rendering `culture` or `growth`, which made "Company says beside Students report" true of the data and invisible to the student. The overview now renders the contrast through `CompanySaysVsStudentsReport` from `@ai/core`, pairing official `company_stated` claims with the Likert aggregates and any student-sourced claim in the same block.
+
+**Both halves render even when one is empty**, with a sentence saying which side has nothing on record. Dropping the empty half would quietly turn the contrast back into a verdict — a lone "Company says" panel with no counterweight is exactly the employer-brand reprint Trap 8 describes.
+
+### 17.11 §6.10 — the handoff CTA names the module it needs
+
+`StartHere.cta_target` was computed by the backend and ignored by the UI, so every "Practise this" button on the page was inert. The buttons are now real links to that target.
+
+M06, M10 and M16 own those routes and are `feeds`, not `depends_on` — M15 never calls them (§module.json). Inside the platform shell the link resolves. Running standalone it cannot, so the standalone router answers the handoff routes with a page naming the module that would serve it, in the same shape a missing upstream uses. A dead button teaches a student the product is broken; a sentence teaches them which piece is not running (Rule 1).
+

@@ -229,6 +229,11 @@ class ClaimSource(SQLModel, table=True):
     #: Official/web path only: did the extracted structured fact survive
     #: re-check against its source text? (§6.8)
     extraction_validated: bool | None = None
+    #: True when only stage 1 could run — the entailment validator was
+    #: unreachable, not merely unconvinced. The source still supports its claim,
+    #: but it may not promote one to `confirmed`: §10 freezes promotion while
+    #: validation is unavailable rather than defaulting to trust.
+    validation_degraded: bool = False
     #: Origin key for independence. Two submissions from the same student, or
     #: two web pages copying each other, are ONE source (§6.4).
     origin_key: str = ""
@@ -626,6 +631,32 @@ class RenderedTalkingPoint(BaseModel):
     avoid_grounding_claim_ids: list[uuid.UUID] = PydanticField(default_factory=list)
 
 
+class RankedQuestion(BaseModel):
+    """One reported question, in the order §6.9 puts it in.
+
+    Note what is absent: the score, and every term that produced it. §6.4 keeps
+    confidence, trust weights and corroboration arithmetic off the page, and a
+    `0.72` beside a question is all three at once. What ships is the ordering,
+    `matches_gap`, and `reason` — a phrase the student can act on (§17.9).
+
+    The claim itself still renders from `fact_blocks` with its full provenance;
+    this carries the ordering, not a second copy of the evidence.
+    """
+
+    claim_id: uuid.UUID
+    block: BlockKind
+    text: str
+    topic: str | None = None
+    corroboration_count: int = 0
+    verification_state: VerificationState
+    is_stale: bool
+    #: True when this question's topic is one the candidate is weakest on. The
+    #: personalisation the student is allowed to see.
+    matches_gap: bool = False
+    #: Why it sits here, in words: "your weakest topic — recursion".
+    reason: str = ""
+
+
 class PreparationCoverage(BaseModel):
     """V1 stands in for the readiness model (FR-15.26).
 
@@ -657,6 +688,10 @@ class CompanyPage(BaseModel):
     experiences: list[RenderedExperience] = PydanticField(default_factory=list)
     ratings: list[RatingAggregate] = PydanticField(default_factory=list)
     talking_points: list[RenderedTalkingPoint] = PydanticField(default_factory=list)
+    #: The question blocks in §6.9's order, gap-weighted for this candidate.
+    #: Rides beside `fact_blocks` rather than reordering them: the blocks are
+    #: the contract five modules already read.
+    ranked_questions: list[RankedQuestion] = PydanticField(default_factory=list)
     start_here: StartHere | None = None
     preparation: PreparationCoverage | None = None
     assembled_at: datetime = PydanticField(default_factory=_utcnow)

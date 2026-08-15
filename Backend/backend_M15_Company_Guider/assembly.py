@@ -33,6 +33,7 @@ from .models import (
     ExperienceSubmission,
     FactBlock,
     PreparationCoverage,
+    RankedQuestion,
     RatingAggregate,
     RenderedClaim,
     RenderedExperience,
@@ -43,6 +44,7 @@ from .models import (
     TalkingPoint,
     VerificationState,
 )
+from .ranking import rank_questions
 from .trust import is_stale
 
 #: Report-count thresholds for `data_sufficiency` (§5, EC-15.1, EC-15.2).
@@ -279,6 +281,42 @@ def topic_frequencies(claims: Sequence[Claim]) -> Counter[str]:
     return counts
 
 
+def build_ranked_questions(
+    claims: Sequence[Claim],
+    sources_by_claim: Mapping[uuid.UUID, Sequence[ClaimSource]],
+    candidate_theta: Mapping[str, float] | None,
+    variant_id: uuid.UUID | None,
+    now: datetime,
+) -> list[RankedQuestion]:
+    """The reported questions, ordered by §6.9 and weighted by this student's gaps.
+
+    Every scored claim survives into the output: ranking orders the questions,
+    it never removes one. A question at the bottom of this list still renders in
+    its verification tray with its provenance — the alternative is a formula
+    quietly deciding what a student never sees (§17.9).
+    """
+    return [
+        RankedQuestion(
+            claim_id=scored.claim.id,
+            block=scored.claim.block,
+            text=scored.claim.text,
+            topic=scored.topic,
+            corroboration_count=scored.claim.corroboration_count,
+            verification_state=scored.claim.verification_state,
+            is_stale=scored.claim.is_stale,
+            matches_gap=scored.matches_gap,
+            reason=scored.reason,
+        )
+        for scored in rank_questions(
+            claims,
+            sources_by_claim,
+            candidate_theta=candidate_theta,
+            variant_id=variant_id,
+            now=now,
+        )
+    ]
+
+
 def build_preparation(
     claims: Sequence[Claim],
     candidate_theta: Mapping[str, float] | None,
@@ -378,6 +416,9 @@ def assemble_page(
     blocks = build_fact_blocks(claims, sources_by_claim, now)
     preparation = build_preparation(claims, candidate_theta, report_count)
     claims_by_id = {c.id: c for c in claims}
+    ranked = build_ranked_questions(
+        claims, sources_by_claim, candidate_theta, variant.id if variant else None, now
+    )
 
     return CompanyPage(
         company_id=company.id,
@@ -389,6 +430,7 @@ def assemble_page(
         experiences=render_experiences(live_subs, rounds_by_submission),
         ratings=aggregate_ratings(live_subs),
         talking_points=render_talking_points(talking_points, claims_by_id, now),
+        ranked_questions=ranked,
         start_here=build_start_here(company, preparation, blocks),
         preparation=preparation,
         assembled_at=now,

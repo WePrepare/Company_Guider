@@ -18,7 +18,7 @@ import { Link, useParams } from "react-router-dom";
 import { DependencyAlert } from "@ai/core";
 import { useCompanyPage } from "../api";
 import type { CompanyPage, RenderedTalkingPoint } from "../types";
-import { Btn, CountBar, Empty, Panel, Section, Stat, StatRail } from "../ui/primitives";
+import { BtnLink, CountBar, Empty, Panel, Section, Stat, StatRail } from "../ui/primitives";
 import { CompanyShell, CompanyShellFallback } from "./CompanyShell";
 import { localCandidateId } from "./candidate";
 
@@ -101,7 +101,9 @@ export function PrepPage() {
           <p className="rule-label text-brand">Start here</p>
           <h2 className="mt-1.5 text-section font-semibold text-ink">{page.start_here.headline}</h2>
           <p className="mt-1 max-w-2xl text-sm text-ink-soft">{page.start_here.detail}</p>
-          <Btn className="mt-4">{page.start_here.cta_label} →</Btn>
+          <BtnLink to={page.start_here.cta_target} className="mt-4">
+            {page.start_here.cta_label} →
+          </BtnLink>
         </Panel>
       )}
 
@@ -189,7 +191,7 @@ export function PrepPage() {
 
         <Section title="Practise it">
           <div className="flex flex-wrap gap-2">
-            <Btn>Practise this format →</Btn>
+            <BtnLink to={`/mock?company=${companyId}`}>Practise this format →</BtnLink>
             <Link
               to={`/companies/${companyId}/questions`}
               className="inline-flex items-center rounded-md border border-line-strong px-3.5 py-1.5 text-sm font-medium text-ink transition-colors hover:bg-surface-sunken"

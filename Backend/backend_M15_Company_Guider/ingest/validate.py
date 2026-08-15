@@ -106,6 +106,11 @@ class ValidationResult:
     reason: str = ""
     stage: str = ""
     checked: list[str] = field(default_factory=list)
+    #: True when stage 2 could not run at all and the fact stands on stage 1
+    #: alone. Such a source supports its claim but may not promote it to
+    #: `confirmed` — §10 freezes promotion when validation is unavailable rather
+    #: than defaulting to trust.
+    degraded: bool = False
 
 
 # ─────────────────────────────────────────────────────────────
@@ -270,6 +275,22 @@ def _fallback_excerpt(structured: dict[str, Any], source_text: str) -> str:
     """
     flat = " ".join(source_text.split())
     sentences = re.split(r"(?<=[.!?])\s+", flat)
+
+    # A string value long enough to span sentences — a culture statement, a
+    # product blurb — is its own best excerpt, and no single sentence contains
+    # it. Quote it from the page directly, in the page's own casing.
+    #
+    # Without this the loop below finds nothing and the excerpt falls through to
+    # the top of the page, which is how a source chip ends up quoting the nav
+    # bar underneath a claim drawn from the body. That is worse than useless:
+    # the whole promise is that the quote is the evidence.
+    for key, value in (structured or {}).items():
+        if key in _UNCHECKED_KEYS or not isinstance(value, str) or len(value) < 40:
+            continue
+        position = flat.lower().find(value.lower())
+        if position >= 0:
+            return flat[position : position + MAX_EXCERPT]
+
     for key, value in (structured or {}).items():
         if value is None or key in _UNCHECKED_KEYS:
             continue
@@ -280,6 +301,36 @@ def _fallback_excerpt(structured: dict[str, Any], source_text: str) -> str:
             if any(form and form in lowered for form in forms):
                 return sentence[:MAX_EXCERPT]
     return flat[:MAX_EXCERPT]
+
+
+def _degraded(
+    structured: dict[str, Any],
+    source_text: str,
+    stage_one: ValidationResult,
+    why: str,
+) -> ValidationResult:
+    """Stage 1 passed and stage 2 could not run. The extraction stands on it.
+
+    §17.2: "Blocking ingestion entirely and waving it through are both worse
+    than running the weaker-but-real check and saying so." This is the saying-so.
+
+    `degraded=True` travels with the result to `ClaimSource`, where it stops the
+    claim being promoted to `confirmed` on evidence that never got the second
+    check — §10's rule that when validation is unavailable we freeze promotion
+    rather than defaulting to trust.
+
+    Note what this is NOT: a validator that *answered* and could not quote the
+    source still fails, whatever it answered (AC-15.9b). This path is only for a
+    validator that never answered at all.
+    """
+    return ValidationResult(
+        True,
+        evidence=_fallback_excerpt(structured, source_text),
+        reason=f"deterministic only ({why})",
+        stage="deterministic",
+        checked=stage_one.checked,
+        degraded=True,
+    )
 
 
 def validate_extraction(
@@ -308,13 +359,7 @@ def validate_extraction(
         # the extraction stands on it — with the excerpt drawn from the source
         # rather than invented. Degrading to the weaker-but-real check beats
         # both blocking ingestion and waving it through.
-        return ValidationResult(
-            True,
-            evidence=_fallback_excerpt(structured, source_text),
-            reason="deterministic only (no model access)",
-            stage="deterministic",
-            checked=stage_one.checked,
-        )
+        return _degraded(structured, source_text, stage_one, "no model access")
 
     result = client.structured(
         job=llm.JOB_EXTRACTION_VALIDATION,
@@ -325,12 +370,15 @@ def validate_extraction(
     )
 
     if not result.ok or result.data is None:
-        return ValidationResult(
-            False,
-            reason=f"validator unavailable: {result.reason}",
-            stage="entailment",
-            checked=stage_one.checked,
-        )
+        # The validator never answered — a 429, a timeout, a dead provider.
+        # That is the same situation as having no model configured, arriving
+        # later, and it gets the same answer: stand on stage 1 and say so.
+        #
+        # Treating it as a refusal made a THROTTLED key strictly worse than no
+        # key at all: the identical fact rendered with no provider configured
+        # and was silently rejected with one that happened to be rate-limited.
+        # A quota exhausted at 11 p.m. is not evidence about a careers page.
+        return _degraded(structured, source_text, stage_one, result.reason or "validator down")
 
     if not result.data.get("supported"):
         return ValidationResult(
