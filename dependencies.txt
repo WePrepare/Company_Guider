@@ -21,7 +21,7 @@ its absence removes a FEATURE — never the page, and never silently.
   ------  -----------------------------   ---------------------------------
   M04     candidate theta per topic       "Your preparation" is omitted and
           (Skill Graph & MNEMOS Memory)   says why. Company facts unaffected.
-                                          Repo: .../Skill_Graph_Memory
+                                          Repo: .../Memory
                                           Health: GET :8104/health
 
   M02     role archetype + coverage plan  Drive-variant role matching falls
@@ -121,7 +121,7 @@ the point: the page tells you what is missing rather than pretending.
     start_all.bat                  the same, plus every sibling module repo
 
 `start_all.bat` reads the `depends_on` list above, looks for each repo checked
-out beside this one (`..\Skill_Graph_Memory`, `..\JD_Parser`), and launches the
+out beside this one (`..\Memory`, `..\JD_Parser`), and launches the
 ones it finds into the SAME terminal window — so one control tab closes all of
 them. A sibling that is not on disk is skipped silently, because that is the
 normal case and not an error. Running `start_company.bat` and then

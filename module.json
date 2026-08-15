@@ -26,7 +26,7 @@
     {
       "module": "M04",
       "name": "Skill Graph & MNEMOS Memory",
-      "repo": "https://github.com/MNEMOS-PREP/Skill_Graph_Memory",
+      "repo": "https://github.com/MNEMOS-PREP/Memory",
       "reason": "candidate theta per topic, to compare against this drive's observed bar",
       "on_missing": "Your preparation — needs M04 Skill Graph to compare you against this drive's bar. Everything else on the page is unaffected.",
       "base_url": "http://127.0.0.1:8104",
