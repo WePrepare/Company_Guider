@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import uuid
 from collections import defaultdict
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from datetime import UTC, datetime
 
 from ai_core.dependencies import DependencyRegistry
@@ -278,7 +278,8 @@ def get_company_page(
     variant_id: uuid.UUID | None = None,
     campus: str = "",
     candidate_id: uuid.UUID | None = None,
-    candidate_theta: Mapping[str, float] | None = None,
+    candidate_mastery: Mapping[str, float] | None = None,
+    mastery_fetch: Callable[[list[str]], Mapping[str, float] | None] | None = None,
     deps: DependencyRegistry | None = None,
     now: datetime | None = None,
 ) -> CompanyPage | None:
@@ -291,6 +292,14 @@ def get_company_page(
     sources = _sources_by_claim(session, [c.id for c in claims])
     submission_rows = _submissions_for(session, company_id, variant_id)
     rounds = _rounds_by_submission(session, [s.id for s in submission_rows])
+
+    # The topics worth asking M04 about are the ones this corpus actually
+    # reports, which is knowable here and not in the router. Asking for none —
+    # the previous behaviour — returns an empty map that reads exactly like a
+    # measured zero on every topic. Tests pass `candidate_mastery` directly and
+    # never take this branch.
+    if candidate_mastery is None and mastery_fetch is not None:
+        candidate_mastery = mastery_fetch(sorted(assembly.topic_frequencies(claims)))
 
     tp_stmt = select(TalkingPoint).where(TalkingPoint.company_id == company_id)
     if variant_id is not None:
@@ -308,7 +317,7 @@ def get_company_page(
         variant=variant,
         campus=campus,
         candidate_id=candidate_id,
-        candidate_theta=candidate_theta,
+        candidate_mastery=candidate_mastery,
         degraded=deps.degraded() if deps else (),
         now=now,
     )

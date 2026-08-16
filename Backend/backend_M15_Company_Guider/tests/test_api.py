@@ -223,7 +223,7 @@ def test_preparation_is_suppressed_when_the_corpus_is_thin(session, company):
     """EC-15.2 — one report means no readiness estimate."""
     service.submit_experience(session, _payload(company.id, uuid.uuid4()))
     page = service.get_company_page(
-        session, company.id, candidate_theta={"recursion": 0.2, "strings": 0.9}
+        session, company.id, candidate_mastery={"recursion": 0.2, "strings": 0.9}
     )
     assert page.preparation is None
 
@@ -232,7 +232,7 @@ def test_preparation_appears_once_the_corpus_is_adequate(session, company):
     for _ in range(3):
         service.submit_experience(session, _payload(company.id, uuid.uuid4()))
     page = service.get_company_page(
-        session, company.id, candidate_theta={"recursion": 0.2, "strings": 0.9, "hr": 0.7}
+        session, company.id, candidate_mastery={"recursion": 0.2, "strings": 0.9, "hr": 0.7}
     )
     assert page.preparation is not None
     assert page.preparation.weakest[0] == "recursion"
@@ -243,9 +243,35 @@ def test_preparation_is_omitted_when_m4_is_unavailable(session, company):
     """§10 failure table — the company facts still render."""
     for _ in range(3):
         service.submit_experience(session, _payload(company.id, uuid.uuid4()))
-    page = service.get_company_page(session, company.id, candidate_theta=None)
+    page = service.get_company_page(session, company.id, candidate_mastery=None)
     assert page.preparation is None
     assert page.fact_blocks
+
+
+def test_an_empty_mastery_map_is_not_a_row_of_zeros(session, company):
+    """M4 answered and has measured none of these topics.
+
+    The regression this pins: M4 up with nothing to say is NOT the same as a
+    student who scored zero. Defaulting the missing topics to 0.0 rendered a
+    full set of bars at the bottom of the scale — a confident claim about a
+    student nobody had asked a question, and the exact failure M4's own API
+    returns nulls to prevent (Rule 2, AC-4.2 one hop downstream).
+    """
+    for _ in range(3):
+        service.submit_experience(session, _payload(company.id, uuid.uuid4()))
+    page = service.get_company_page(session, company.id, candidate_mastery={})
+    assert page.preparation is None
+    assert page.fact_blocks
+
+
+def test_unmeasured_topics_are_absent_rather_than_zero(session, company):
+    """A partial answer renders the part it measured, and only that part."""
+    for _ in range(3):
+        service.submit_experience(session, _payload(company.id, uuid.uuid4()))
+    page = service.get_company_page(session, company.id, candidate_mastery={"recursion": 0.2})
+    assert page.preparation is not None
+    assert page.preparation.per_topic == {"recursion": 0.2}
+    assert page.preparation.weakest == ["recursion"]
 
 
 # ─────────────────────────────────────────────────────────────

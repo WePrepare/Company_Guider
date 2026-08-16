@@ -284,7 +284,7 @@ def topic_frequencies(claims: Sequence[Claim]) -> Counter[str]:
 def build_ranked_questions(
     claims: Sequence[Claim],
     sources_by_claim: Mapping[uuid.UUID, Sequence[ClaimSource]],
-    candidate_theta: Mapping[str, float] | None,
+    candidate_mastery: Mapping[str, float] | None,
     variant_id: uuid.UUID | None,
     now: datetime,
 ) -> list[RankedQuestion]:
@@ -310,7 +310,7 @@ def build_ranked_questions(
         for scored in rank_questions(
             claims,
             sources_by_claim,
-            candidate_theta=candidate_theta,
+            candidate_mastery=candidate_mastery,
             variant_id=variant_id,
             now=now,
         )
@@ -319,22 +319,37 @@ def build_ranked_questions(
 
 def build_preparation(
     claims: Sequence[Claim],
-    candidate_theta: Mapping[str, float] | None,
+    candidate_mastery: Mapping[str, float] | None,
     report_count: int,
 ) -> PreparationCoverage | None:
     """The student profile run against this company's observed topic mix.
 
-    The profile itself lives in M4 — this reads theta and compares, it does not
-    keep a second copy that would drift (§6.10). Returns None when M4 is
-    unavailable or the corpus is too thin to compare against (EC-15.2).
+    The profile itself lives in M4 — this reads its mastery scalars and
+    compares, it does not keep a second copy that would drift (§6.10). Returns
+    None when M4 is unavailable or the corpus is too thin to compare against
+    (EC-15.2).
+
+    Values are M04's `mastery_p` on [0, 1], never its `theta`: theta is a logit
+    on [-4, 4] where 0.0 means "exactly average", so a topic M04 has not
+    measured must be ABSENT here rather than defaulted — a default of 0.0 is a
+    confident claim about a student nobody has asked a question.
     """
-    if candidate_theta is None or report_count < PREPARATION_MIN_REPORTS:
+    if candidate_mastery is None or report_count < PREPARATION_MIN_REPORTS:
         return None
     freq = topic_frequencies(claims)
     if not freq:
         return None
 
-    per_topic = {topic: round(float(candidate_theta.get(topic, 0.0)), 4) for topic in freq}
+    per_topic = {
+        topic: round(float(candidate_mastery[topic]), 4)
+        for topic in freq
+        if candidate_mastery.get(topic) is not None
+    }
+    if not per_topic:
+        # M4 answered and has measured none of this company's topics. A row of
+        # bars at 0.0 would read as "you are weak at all of it"; the honest
+        # render is no block, and `degraded` already names what was missing.
+        return None
     weakest = sorted(per_topic, key=lambda t: (per_topic[t], -freq[t]))[:3]
     return PreparationCoverage(per_topic=per_topic, weakest=weakest, based_on_reports=report_count)
 
@@ -397,7 +412,7 @@ def assemble_page(
     variant: DriveVariant | None = None,
     campus: str = "",
     candidate_id: uuid.UUID | None = None,
-    candidate_theta: Mapping[str, float] | None = None,
+    candidate_mastery: Mapping[str, float] | None = None,
     degraded: Sequence[DegradedFeature] = (),
     now: datetime | None = None,
 ) -> CompanyPage:
@@ -414,10 +429,10 @@ def assemble_page(
     report_count = len(live_subs)
 
     blocks = build_fact_blocks(claims, sources_by_claim, now)
-    preparation = build_preparation(claims, candidate_theta, report_count)
+    preparation = build_preparation(claims, candidate_mastery, report_count)
     claims_by_id = {c.id: c for c in claims}
     ranked = build_ranked_questions(
-        claims, sources_by_claim, candidate_theta, variant.id if variant else None, now
+        claims, sources_by_claim, candidate_mastery, variant.id if variant else None, now
     )
 
     return CompanyPage(

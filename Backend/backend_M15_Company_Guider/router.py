@@ -8,6 +8,7 @@ V1 endpoints only. `/readiness` and `/diff` are V2 (FR-15.26, FR-15.29).
 from __future__ import annotations
 
 import uuid
+from collections.abc import Callable
 from datetime import date
 from functools import lru_cache
 from pathlib import Path
@@ -104,12 +105,14 @@ def get_page(
 ) -> CompanyPage:
     deps = dependency_registry()
 
-    # candidate_theta comes from M04 (Skill Graph Memory). When M04 is not
-    # running we pass None: the preparation block is omitted rather than faked,
-    # and `page.degraded` tells the student which module it needed (§10).
-    candidate_theta = None
+    # Mastery comes from M04 (Skill Graph Memory), fetched LAZILY: the topics
+    # worth asking about are the ones this company's corpus reports, and that
+    # is knowable in `service`, not here. When M04 is not running we pass no
+    # fetcher at all — the preparation block is omitted rather than faked, and
+    # `page.degraded` tells the student which module it needed (§10).
+    fetch = None
     if for_candidate is not None and deps.is_available("M04"):
-        candidate_theta = _fetch_candidate_theta(for_candidate)
+        fetch = _mastery_fetcher(for_candidate)
 
     page = service.get_company_page(
         session,
@@ -117,7 +120,7 @@ def get_page(
         variant_id=variant,
         campus=campus,
         candidate_id=for_candidate,
-        candidate_theta=candidate_theta,
+        mastery_fetch=fetch,
         deps=deps,
     )
     if page is None:
@@ -125,26 +128,78 @@ def get_page(
     return page
 
 
-def _fetch_candidate_theta(candidate_id: uuid.UUID) -> dict[str, float] | None:
-    """Per-topic mastery from M04.
+def _mastery_fetcher(
+    candidate_id: uuid.UUID,
+) -> Callable[[list[str]], dict[str, float] | None]:
+    """Bind the candidate now; `service` supplies the topics once it has them."""
+
+    def fetch(topics: list[str]) -> dict[str, float] | None:
+        return _fetch_candidate_mastery(candidate_id, topics)
+
+    return fetch
+
+
+def _fetch_candidate_mastery(
+    candidate_id: uuid.UUID, topics: list[str]
+) -> dict[str, float] | None:
+    """Per-topic mastery from M04, keyed by the topic label WE asked about.
+
+    Three things this deliberately does not do, each of which was a live bug:
+
+    * **It does not call the endpoint without `concepts`.** M04 resolves the
+      labels it is given, so an empty list comes back as an empty map — which
+      is indistinguishable from "M04 is up and knows nothing", and was being
+      read downstream as "this student scores zero on everything".
+    * **It does not return M04's `theta`.** That is a logit on [-4, 4]; every
+      consumer here wants a 0–1 scalar, and `1 - theta` on a logit is not one.
+      `mastery_p` is the published consumer scalar (M04 §5.3), and it is
+      already `None` for anything M04 will not claim.
+    * **It does not invent an entry** for a topic M04 could not resolve or has
+      never measured. An absent key means "not measured", and every consumer
+      degrades on absence rather than on a number (Rule 2).
 
     Only called when M04 has answered a health probe. Still fails soft: if the
     call errors between the probe and now, the preparation block is omitted
     rather than the page 500-ing. Someone else's outage must not become ours.
     """
     import json
+    import os
     import urllib.error
+    import urllib.parse
     import urllib.request
 
     dep = dependency_registry().get("M04")
-    if dep is None or not dep.base_url:
+    if dep is None or not dep.base_url or not topics:
         return None
-    url = f"{dep.base_url.rstrip('/')}/v1/skill-graph/theta?candidate={candidate_id}"
+
+    query = urllib.parse.urlencode(
+        {"candidate": str(candidate_id), "concepts": ",".join(topics)}
+    )
+    url = f"{dep.base_url.rstrip('/')}/v1/skill-graph/theta?{query}"
+    request = urllib.request.Request(url)
+    secret = os.getenv("M04_SERVICE_SECRET", "").strip()
+    if secret:
+        # M04's service endpoints are open when it has no secret configured and
+        # 401 when it does. Sending ours when we have one is what keeps this
+        # path alive in a deployment that is actually locked down — without it
+        # the feature works in dev and silently degrades in production.
+        request.add_header("X-Service-Secret", secret)
+
     try:
-        with urllib.request.urlopen(url, timeout=2.0) as response:
-            return json.loads(response.read()).get("per_topic")
+        with urllib.request.urlopen(request, timeout=2.0) as response:
+            payload = json.loads(response.read())
     except (urllib.error.URLError, TimeoutError, OSError, ValueError):
         return None
+
+    measured: dict[str, float] = {}
+    for entry in (payload.get("per_topic") or {}).values():
+        if not isinstance(entry, dict):
+            continue
+        label, mastery_p = entry.get("label"), entry.get("mastery_p")
+        if label is None or mastery_p is None:
+            continue
+        measured[str(label)] = float(mastery_p)
+    return measured
 
 
 @router.get("/deps", response_model=list[DependencyStatus], tags=["meta"])
@@ -207,16 +262,16 @@ def list_questions(
     profile in order to look personalised (§17.9).
     """
     deps = dependency_registry()
-    candidate_theta = None
+    fetch = None
     if ranked_for is not None and deps.is_available("M04"):
-        candidate_theta = _fetch_candidate_theta(ranked_for)
+        fetch = _mastery_fetcher(ranked_for)
 
     page = service.get_company_page(
         session,
         company_id,
         variant_id=variant,
         candidate_id=ranked_for,
-        candidate_theta=candidate_theta,
+        mastery_fetch=fetch,
         deps=deps,
     )
     if page is None:

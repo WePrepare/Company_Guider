@@ -102,7 +102,7 @@ def test_missing_upstream_is_announced_not_silent(session, company):
 def test_preparation_is_omitted_when_m04_is_down(session, company):
     """Omitted, not faked. We never invent a stand-in for real evidence."""
     _seed(session, company)
-    page = service.get_company_page(session, company.id, candidate_theta=None, deps=_registry())
+    page = service.get_company_page(session, company.id, candidate_mastery=None, deps=_registry())
     assert page.preparation is None
     assert page.degraded
 

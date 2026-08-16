@@ -76,7 +76,7 @@ def test_gap_severity_lifts_a_question(company, now):
 
     # A candidate weak on recursion and strong on arrays sees it flip.
     ranked = rank_questions(
-        claims, sources, candidate_theta={"recursion": 0.1, "arrays": 0.95}, now=now
+        claims, sources, candidate_mastery={"recursion": 0.1, "arrays": 0.95}, now=now
     )
     assert ranked[0].claim.text == "Reverse a linked list"
     assert ranked[0].matches_gap is True
@@ -102,7 +102,7 @@ def test_the_gap_lifts_a_comparable_question_over_a_more_common_one(company, now
     ranked = rank_questions(
         [weak_topic, common],
         sources,
-        candidate_theta={"recursion": 0.0, "arrays": 1.0},
+        candidate_mastery={"recursion": 0.0, "arrays": 1.0},
         now=now,
     )
     assert ranked[0].claim.text == "Your weakest"
@@ -128,7 +128,7 @@ def test_a_gap_cannot_resurrect_a_question_the_company_barely_asks(company, now)
     ranked = rank_questions(
         [ancient, staple],
         sources,
-        candidate_theta={"recursion": 0.0, "arrays": 1.0},
+        candidate_mastery={"recursion": 0.0, "arrays": 1.0},
         now=now,
     )
     assert ranked[0].claim.text == "Asked by everyone"
@@ -149,7 +149,7 @@ def test_the_boost_is_bounded_and_proportional(company, now):
 
     flat = rank_questions([claim], sources, now=now)[0].score
     boosted = rank_questions(
-        [claim], sources, candidate_theta={"recursion": 0.0}, now=now
+        [claim], sources, candidate_mastery={"recursion": 0.0}, now=now
     )[0].score
 
     assert boosted == pytest.approx(flat * (1 + GAP_BOOST))
@@ -177,7 +177,7 @@ def test_rank_is_monotonic_in_gap_severity(company, now, theta):
     baseline = [s.claim.id for s in rank_questions(claims, sources, now=now)].index(target.id)
     with_gap = [
         s.claim.id
-        for s in rank_questions(claims, sources, candidate_theta={"recursion": theta}, now=now)
+        for s in rank_questions(claims, sources, candidate_mastery={"recursion": theta}, now=now)
     ].index(target.id)
 
     assert with_gap <= baseline
@@ -277,7 +277,7 @@ def test_missing_m04_leaves_the_gap_term_flat(company, now):
 
     without = [s.claim.text for s in rank_questions([a, b], sources, now=now)]
     with_empty = [
-        s.claim.text for s in rank_questions([a, b], sources, candidate_theta={}, now=now)
+        s.claim.text for s in rank_questions([a, b], sources, candidate_mastery={}, now=now)
     ]
     assert without == with_empty == ["A", "B"]
 

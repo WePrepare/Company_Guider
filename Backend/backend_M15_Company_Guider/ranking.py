@@ -147,20 +147,26 @@ def role_match(claim: Claim, variant_id: uuid.UUID | None) -> float:
     return 0.0
 
 
-def gap_severity(topic: str | None, candidate_theta: Mapping[str, float] | None) -> float:
-    """`1 - θ` for this topic, or 0 when we cannot know.
+def gap_severity(topic: str | None, candidate_mastery: Mapping[str, float] | None) -> float:
+    """`1 - mastery_p` for this topic, or 0 when we cannot know.
 
-    Zero rather than a guessed midpoint: with M04 down the term contributes the
-    same constant to every question, so ranking degrades to the other four
-    factors instead of to an arbitrary order that merely looks personalised
-    (§10, Rule 2 — a missing input narrows scope, it never invents a score).
+    The input is M04's `mastery_p` on [0, 1] — the scalar it publishes for
+    exactly this purpose — and **not** its `theta`, which is a logit on
+    [-4, 4]. `1 - theta` on a logit saturates this term over most of the real
+    range and is meaningless in the middle of it.
+
+    Zero rather than a guessed midpoint: with M04 down, or with this topic
+    unmeasured, the term contributes the same constant to every question, so
+    ranking degrades to the other four factors instead of to an arbitrary order
+    that merely looks personalised (§10, Rule 2 — a missing input narrows
+    scope, it never invents a score).
     """
-    if candidate_theta is None or topic is None:
+    if candidate_mastery is None or topic is None:
         return 0.0
-    theta = candidate_theta.get(topic)
-    if theta is None:
+    mastery_p = candidate_mastery.get(topic)
+    if mastery_p is None:
         return 0.0
-    return max(0.0, min(1.0, 1.0 - float(theta)))
+    return max(0.0, min(1.0, 1.0 - float(mastery_p)))
 
 
 def _reason(
@@ -190,7 +196,7 @@ def rank_questions(
     claims: Sequence[Claim],
     sources_by_claim: Mapping[uuid.UUID, Sequence[ClaimSource]],
     *,
-    candidate_theta: Mapping[str, float] | None = None,
+    candidate_mastery: Mapping[str, float] | None = None,
     variant_id: uuid.UUID | None = None,
     now: datetime | None = None,
 ) -> list[ScoredClaim]:
@@ -228,7 +234,7 @@ def rank_questions(
         recency = recency_weight(freshest, now)
         trust = source_trust(claim, sources, now)
         role = role_match(claim, variant_id)
-        gap = gap_severity(topic, candidate_theta)
+        gap = gap_severity(topic, candidate_mastery)
 
         # How likely this question is to come up at all: the company's evidence,
         # and nothing about who is reading. Normalised to 0..1 so the boost
