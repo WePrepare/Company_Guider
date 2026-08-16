@@ -98,12 +98,29 @@ def _aware(dt: datetime) -> datetime:
     return dt.replace(tzinfo=UTC) if dt.tzinfo is None else dt
 
 
-def topic_of(claim: Claim) -> str | None:
-    """The topic a question is about, when the corpus recorded one."""
+def topics_of(claim: Claim) -> list[str]:
+    """Every topic this question might be about, as the corpus recorded them.
+
+    A list rather than a single value because the corpus does not know which
+    one. Students tag the ROUND ("round 2 covered recursion and strings") and
+    remember questions from it; nobody labels each question. Collapsing that to
+    one topic would be picking for them, so both are kept and §6.9 takes the
+    worst gap across them: if the student is weak on recursion and this round
+    covered recursion, the question is worth surfacing.
+    """
     if not claim.structured:
-        return None
+        return []
+    topics = claim.structured.get("topics")
+    if isinstance(topics, list) and topics:
+        return [str(t) for t in topics if t]
     topic = claim.structured.get("topic")
-    return str(topic) if topic else None
+    return [str(topic)] if topic else []
+
+
+def topic_of(claim: Claim) -> str | None:
+    """The single topic, when there is exactly one and it is unambiguous."""
+    topics = topics_of(claim)
+    return topics[0] if len(topics) == 1 else None
 
 
 def recency_weight(freshest_at: datetime, now: datetime) -> float:
@@ -169,6 +186,25 @@ def gap_severity(topic: str | None, candidate_mastery: Mapping[str, float] | Non
     return max(0.0, min(1.0, 1.0 - float(mastery_p)))
 
 
+def worst_gap(
+    topics: Sequence[str], candidate_mastery: Mapping[str, float] | None
+) -> tuple[float, str | None]:
+    """The largest gap across the topics a question might be about, and which.
+
+    The maximum rather than the mean: a question from a round that covered
+    recursion and strings is worth surfacing if the student is weak on either,
+    and averaging would let a strong topic hide a weak one. Returns the topic
+    that produced it so §6.9 can name it — "your weakest topic — recursion" is
+    actionable in a way "matches your gaps" is not.
+    """
+    best: tuple[float, str | None] = (0.0, None)
+    for topic in topics:
+        gap = gap_severity(topic, candidate_mastery)
+        if gap > best[0]:
+            best = (gap, topic)
+    return best
+
+
 def _reason(
     *,
     matches_gap: bool,
@@ -229,12 +265,15 @@ def rank_questions(
             default=_aware(claim.last_confirmed_at),
         )
 
-        topic = topic_of(claim)
+        topics = topics_of(claim)
         frequency = (claim.corroboration_count / busiest) if busiest else 0.0
         recency = recency_weight(freshest, now)
         trust = source_trust(claim, sources, now)
         role = role_match(claim, variant_id)
-        gap = gap_severity(topic, candidate_mastery)
+        gap, gap_topic = worst_gap(topics, candidate_mastery)
+        # The topic we NAME is the one that earned the boost; failing that, the
+        # single unambiguous one, if the round had only one.
+        topic = gap_topic or topic_of(claim)
 
         # How likely this question is to come up at all: the company's evidence,
         # and nothing about who is reading. Normalised to 0..1 so the boost

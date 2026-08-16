@@ -197,6 +197,64 @@ def test_accepting_a_submission_clears_it_from_the_queue(session, company):
     assert submission.id not in {s.id for s in service.review_queue(session)}
 
 
+# ── FR-15.10, through the path that actually builds the claims ────────────
+
+
+def test_a_submitted_question_carries_its_rounds_topic(session, company):
+    """The bug this pins lived in claim CONSTRUCTION, not in the ranking.
+
+    `rank_questions` was correct and well tested; the question claims reaching
+    it carried only `round_kind`, so every topic lookup returned None, every
+    gap was 0, and the ranking produced one order for every student on the
+    platform while looking fully wired. Tests that build claims by hand cannot
+    catch that — this one goes through `submit_experience`.
+    """
+    service.submit_experience(session, _payload(company.id, uuid.uuid4()))
+
+    questions = service.claims_for_company(session, company.id, block=BlockKind.questions_tech)
+    assert questions
+    assert all(q.structured and q.structured.get("topics") for q in questions)
+    assert "recursion" in questions[0].structured["topics"]
+
+
+def test_two_students_with_different_gaps_get_different_orders(session, company):
+    """FR-15.10's whole point. If the order cannot differ, the feature is
+    decoration."""
+    rounds = [
+        SubmittedRoundIn(
+            index=1,
+            kind=RoundKind.technical,
+            duration_min=45,
+            topics=["recursion"],
+            remembered_questions=["Reverse a linked list"],
+            difficulty=Difficulty.medium,
+        ),
+        SubmittedRoundIn(
+            index=2,
+            kind=RoundKind.hr,
+            duration_min=20,
+            topics=["hr"],
+            remembered_questions=["Why this company?"],
+        ),
+    ]
+    for _ in range(3):
+        service.submit_experience(
+            session, _payload(company.id, uuid.uuid4(), rounds=rounds)
+        )
+
+    weak_on_recursion = service.get_company_page(
+        session, company.id, candidate_mastery={"recursion": 0.05, "hr": 0.95}
+    )
+    weak_on_hr = service.get_company_page(
+        session, company.id, candidate_mastery={"recursion": 0.95, "hr": 0.05}
+    )
+
+    assert [q.claim_id for q in weak_on_recursion.ranked_questions] != [
+        q.claim_id for q in weak_on_hr.ranked_questions
+    ]
+    assert any(q.matches_gap for q in weak_on_recursion.ranked_questions)
+
+
 # ── handoffs (FR-15.12) ───────────────────────────────────────────────────
 
 

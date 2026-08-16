@@ -219,6 +219,57 @@ export interface ExperienceSubmissionIn {
   };
 }
 
+/** FR-15.14 — why a student says a fact is wrong. */
+export type ReportReason =
+  | "outdated"
+  | "never_happened"
+  | "wrong_detail"
+  | "not_this_company"
+  | "other";
+
+export const REPORT_REASON_LABEL: Record<ReportReason, string> = {
+  outdated: "This is out of date",
+  never_happened: "This didn't happen in my drive",
+  wrong_detail: "A detail is wrong",
+  not_this_company: "This isn't about this company",
+  other: "Something else",
+};
+
+export interface ClaimReport {
+  id: string;
+  claim_id: string;
+  company_id: string;
+  candidate_id: string | null;
+  reason: ReportReason;
+  note: string;
+  created_at: string;
+  reviewed_at: string | null;
+  upheld: boolean | null;
+  resolution: string;
+}
+
+/** FR-15.12 — what another module needs to continue from here. */
+export interface HandoffConfig {
+  kind: string;
+  module: string;
+  company_id: string;
+  company: string;
+  based_on_reports: number;
+  data_sufficiency: DataSufficiency;
+  rounds: { text: string; corroboration_count: number; verification_state: string }[];
+  topics: { topic: string | null; matches_gap: boolean }[];
+  days?: number;
+  weakest_topics?: string[];
+}
+
+export interface HandoffResponse {
+  handoff: HandoffConfig;
+  target_module: string;
+  target_available: boolean;
+  /** Null when the target is running. Rule 1: the absence always has a name. */
+  note: string | null;
+}
+
 export interface SubmissionAccepted {
   id: string;
   flags: string[];

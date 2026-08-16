@@ -144,7 +144,7 @@ Backend/backend_M15_Company_Guider/
                   curate.py loads the hand-curated source table
                   archive.py imports a placement-cell export
   service.py      orchestration over the database
-  tests/          254 tests, 35 of them release gates
+  tests/          260 tests, 35 of them release gates
 
 Frontend/frontend_M15_Company_Guider/
   src/ui/         the design layer: tokens, app shell, ⌘K, primitives
@@ -166,7 +166,7 @@ objects, so the rules test without a database.
 
 ```bat
 cd Backend
-.venv\Scripts\python -m pytest -q          :: 254 tests
+.venv\Scripts\python -m pytest -q          :: 260 tests
 .venv\Scripts\python -m pytest -m gate -q  :: 35 release gates
 .venv\Scripts\python -m ruff check .
 

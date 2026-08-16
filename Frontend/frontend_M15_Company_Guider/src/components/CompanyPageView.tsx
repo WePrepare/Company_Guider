@@ -26,6 +26,7 @@ import { useCompanyPage } from "../api";
 import { BLOCK_TITLE, type CompanyPage, type RenderedClaim } from "../types";
 import { Btn, BtnLink, Empty, Panel, Section, Stat, StatRail, WithRail } from "../ui/primitives";
 import { CompanyShell, CompanyShellFallback } from "./CompanyShell";
+import { ReportClaimButton } from "./ReportClaim";
 import { localCandidateId } from "./candidate";
 
 function splitByState(claims: RenderedClaim[]) {
@@ -230,6 +231,7 @@ export function CompanyPageView() {
               meta={`${process[0].corroboration_count} reports · ${relativeDays(
                 process[0].freshest_source_at,
               )}`}
+              action={<ReportClaimButton claims={process} sectionTitle={BLOCK_TITLE.process} />}
             >
               <ProcessStepper claims={process} />
               <div className="mt-4">
@@ -248,6 +250,9 @@ export function CompanyPageView() {
                 key={kind}
                 title={BLOCK_TITLE[kind]}
                 meta={relativeDays(block.freshest_source_at ?? page.assembled_at)}
+                action={
+                  <ReportClaimButton claims={block.claims} sectionTitle={BLOCK_TITLE[kind]} />
+                }
               >
                 {solid.length > 0 ? (
                   <ul className="divide-y divide-line">

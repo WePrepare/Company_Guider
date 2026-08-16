@@ -8,13 +8,16 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { api } from "@ai/core";
 import type {
+  ClaimReport,
   Company,
   CompanyPage,
   ExperienceSubmissionIn,
   FetchLogRow,
+  HandoffResponse,
   IngestReport,
   OfficialSources,
   RenderedExperience,
+  ReportReason,
   SubmissionAccepted,
 } from "./types";
 
@@ -46,6 +49,7 @@ export const m15Keys = {
   page: (id: string, candidate?: string) => ["m15", "page", id, candidate ?? null] as const,
   official: (id: string) => ["m15", "official", id] as const,
   fetchLog: (domain: string) => ["m15", "fetch-log", domain] as const,
+  handoff: (id: string, kind: string) => ["m15", "handoff", id, kind] as const,
 };
 
 export function useCompanySearch(q: string) {
@@ -121,6 +125,64 @@ export function useFetchLog(domain: string | undefined) {
     enabled: Boolean(domain),
     queryFn: () =>
       api.get<FetchLogRow[]>(`/v1/admin/fetch-log?domain=${encodeURIComponent(domain ?? "")}`),
+  });
+}
+
+/* ------------------------------------------------------------------ */
+/*  The correction path (FR-15.14) and the handoffs (FR-15.12)         */
+/* ------------------------------------------------------------------ */
+
+/**
+ * "Something wrong?"
+ *
+ * Note what is NOT invalidated: the company page. Filing a report does not
+ * move the claim — it queues a human — so refetching the page would show the
+ * student an unchanged screen and teach them the button did nothing. The
+ * confirmation lives in the dialog instead, and says what will happen next.
+ */
+export function useReportClaim() {
+  return useMutation({
+    mutationFn: ({
+      claimId,
+      reason,
+      note,
+      candidateId,
+    }: {
+      claimId: string;
+      reason: ReportReason;
+      note?: string;
+      candidateId?: string | null;
+    }) =>
+      api.post<ClaimReport>(`/v1/claims/${claimId}/report`, {
+        reason,
+        note: note ?? "",
+        candidate_id: candidateId ?? null,
+      }),
+  });
+}
+
+/**
+ * Ask the backend what another module would need to continue from here.
+ *
+ * A query rather than a mutation despite the POST: it writes nothing, and the
+ * page wants it on load so the CTA can say whether the target is running
+ * before the student clicks it rather than after.
+ */
+export function useHandoff(
+  companyId: string | undefined,
+  kind: "mock" | "prep_plan" | "drill",
+  options: { candidateId?: string | null; days?: number } = {},
+) {
+  const path = { mock: "mock", prep_plan: "prep-plan", drill: "drill" }[kind];
+  return useQuery({
+    queryKey: m15Keys.handoff(companyId ?? "", kind),
+    enabled: Boolean(companyId),
+    retry: false,
+    queryFn: () =>
+      api.post<HandoffResponse>(`/v1/companies/${companyId}/${path}`, {
+        for_candidate: options.candidateId ?? null,
+        days: options.days ?? null,
+      }),
   });
 }
 

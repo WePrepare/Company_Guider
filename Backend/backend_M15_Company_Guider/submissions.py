@@ -302,7 +302,37 @@ def extract_claims(
         block = BlockKind.questions_hr if r.kind.value == "hr" else BlockKind.questions_tech
         for q in r.remembered_questions:
             if q.strip():
-                out.append(_claim(submission, block, q.strip(), {"round_kind": r.kind.value}))
+                out.append(
+                    _claim(
+                        submission,
+                        block,
+                        q.strip(),
+                        {
+                            "round_kind": r.kind.value,
+                            # The ROUND's topics, carried onto its questions.
+                            # Without this the question claims hold no topic at
+                            # all, `topic_of()` returns None for every one of
+                            # them, and FR-15.10's gap weighting is inert while
+                            # looking fully wired — the questions rank, they
+                            # just never rank differently for two students.
+                            #
+                            # A round tagged {recursion, strings} does not tell
+                            # us which of the two a given question was about, so
+                            # both are recorded and §6.9 takes the worst gap
+                            # across them. That is the honest reading: if the
+                            # student is weak on recursion and this round
+                            # covered recursion, the question is worth
+                            # surfacing.
+                            "topics": [t.strip().lower() for t in r.topics if t.strip()],
+                            # Singular only when it is unambiguous.
+                            **(
+                                {"topic": r.topics[0].strip().lower()}
+                                if len(r.topics) == 1
+                                else {}
+                            ),
+                        },
+                    )
+                )
 
     if submission.package_offered_lpa is not None:
         out.append(

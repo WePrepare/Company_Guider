@@ -13,13 +13,16 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
-from backend_M15_Company_Guider.models import BlockKind, ClaimSource, VerificationState
+from backend_M15_Company_Guider.models import BlockKind, Claim, ClaimSource, VerificationState
 from backend_M15_Company_Guider.ranking import (
     GAP_BOOST,
     QUESTION_BLOCKS,
     gap_severity,
     rank_questions,
     role_match,
+    topic_of,
+    topics_of,
+    worst_gap,
 )
 
 from .conftest import days_ago, make_claim, make_source
@@ -322,3 +325,49 @@ def test_page_carries_the_same_order_as_the_endpoint(client, session, company, n
 
     assert [q["text"] for q in page["ranked_questions"]] == [q["text"] for q in listed]
     assert [q["text"] for q in listed] == ["First", "Second", "Third"]
+
+
+def test_a_question_carries_the_topics_of_the_round_it_came_from():
+    """FR-15.10 was inert: question claims were built with only `round_kind`,
+    so `topics_of()` returned nothing for every one of them, `gap_severity`
+    was always 0, and the ranking looked fully wired while producing the same
+    order for every student on the platform.
+
+    Students tag the ROUND, not each question, so a question inherits its
+    round's topics — all of them, because the corpus does not know which one
+    it was about.
+    """
+    claim = Claim(
+        company_id=uuid.uuid4(),
+        block=BlockKind.questions_tech,
+        text="Reverse a linked list",
+        structured={"round_kind": "technical", "topics": ["recursion", "strings"]},
+    )
+    assert topics_of(claim) == ["recursion", "strings"]
+    # Ambiguous, so no single topic is claimed.
+    assert topic_of(claim) is None
+
+
+def test_a_single_topic_round_names_its_topic():
+    claim = Claim(
+        company_id=uuid.uuid4(),
+        block=BlockKind.questions_tech,
+        text="Reverse a linked list",
+        structured={"round_kind": "technical", "topics": ["recursion"], "topic": "recursion"},
+    )
+    assert topic_of(claim) == "recursion"
+
+
+def test_the_worst_gap_wins_and_names_itself():
+    """Max rather than mean: a question from a round covering recursion and
+    strings is worth surfacing if the student is weak on EITHER, and averaging
+    would let a strong topic hide a weak one."""
+    gap, topic = worst_gap(["recursion", "strings"], {"recursion": 0.1, "strings": 0.95})
+
+    assert topic == "recursion"
+    assert gap == pytest.approx(0.9)
+
+
+def test_no_measured_topic_is_no_boost_not_a_guessed_one():
+    gap, topic = worst_gap(["recursion"], {})
+    assert (gap, topic) == (0.0, None)
