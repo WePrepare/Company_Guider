@@ -20,7 +20,9 @@ from sqlmodel import Session, select
 from . import assembly, llm, talking_points, verification
 from . import submissions as subs
 from .models import (
+    BlockKind,
     Claim,
+    ClaimReport,
     ClaimSource,
     Company,
     CompanyPage,
@@ -30,8 +32,10 @@ from .models import (
     ExperienceSubmissionIn,
     GenerationRun,
     ModelCall,
+    ReportReason,
     SubmittedRound,
     TalkingPoint,
+    VerificationState,
 )
 
 
@@ -459,3 +463,242 @@ def review_queue(session: Session) -> list[ExperienceSubmission]:
         )
     )
     return [r for r in rows if r.verification_flags]
+
+
+# ─────────────────────────────────────────────────────────────
+#  CLAIMS AND THE CORRECTION PATH  (§7, FR-15.14)
+# ─────────────────────────────────────────────────────────────
+
+
+def claims_for_company(
+    session: Session,
+    company_id: uuid.UUID,
+    *,
+    block: BlockKind | None = None,
+    state: VerificationState | None = None,
+    variant_id: uuid.UUID | None = None,
+) -> list[Claim]:
+    """The corpus behind a page, filterable (§7).
+
+    Rejected claims come back only when asked for by name: a reviewer needs to
+    see what was thrown out, and a student does not.
+    """
+    statement = select(Claim).where(Claim.company_id == company_id)
+    if variant_id is not None:
+        statement = statement.where(Claim.drive_variant_id == variant_id)
+    if block is not None:
+        statement = statement.where(Claim.block == block)
+    if state is not None:
+        statement = statement.where(Claim.verification_state == state)
+    else:
+        statement = statement.where(Claim.verification_state != VerificationState.rejected)
+    return list(session.exec(statement.order_by(Claim.block, Claim.first_seen_at)))
+
+
+def report_claim(
+    session: Session,
+    claim_id: uuid.UUID,
+    *,
+    reason: ReportReason,
+    note: str = "",
+    candidate_id: uuid.UUID | None = None,
+) -> ClaimReport | None:
+    """FR-15.14 — record that a student says this is wrong, and queue a look.
+
+    Deliberately does NOT change the claim. A report is one person's account
+    against however many the claim already rests on, and letting it demote a
+    corroborated fact would hand any single reader an edit button on everyone
+    else's page. The fix for a wrong fact is more evidence, not fewer facts
+    (§17.9) — so this queues a human, and tells the student that it did.
+    """
+    claim = session.get(Claim, claim_id)
+    if claim is None:
+        return None
+
+    report = ClaimReport(
+        claim_id=claim_id,
+        company_id=claim.company_id,
+        candidate_id=candidate_id,
+        reason=reason,
+        note=note.strip()[:2000],
+    )
+    session.add(report)
+    session.commit()
+    session.refresh(report)
+    return report
+
+
+def claim_report_queue(session: Session, *, include_reviewed: bool = False) -> list[ClaimReport]:
+    """The review half of FR-15.14. A correction path with no queue behind it
+    is a suggestion box, and students work out which one they are using."""
+    statement = select(ClaimReport)
+    if not include_reviewed:
+        statement = statement.where(ClaimReport.reviewed_at == None)  # noqa: E711
+    return list(session.exec(statement.order_by(ClaimReport.created_at)))
+
+
+def resolve_claim_report(
+    session: Session,
+    report_id: uuid.UUID,
+    *,
+    upheld: bool,
+    resolution: str,
+    reviewed_by: str = "",
+) -> ClaimReport | None:
+    """Close a report.
+
+    Upholding one marks the claim **contested** rather than deleting it: the
+    page then shows both accounts side by side, which is what §6.4 already
+    does with every disagreement, and it keeps an audit trail that a deletion
+    would destroy. Removal is the takedown path, and that is a different
+    decision made by a different person.
+    """
+    report = session.get(ClaimReport, report_id)
+    if report is None:
+        return None
+
+    report.reviewed_at = _utcnow()
+    report.reviewed_by = reviewed_by
+    report.resolution = resolution.strip()[:2000]
+    report.upheld = upheld
+
+    if upheld:
+        claim = session.get(Claim, report.claim_id)
+        if claim is not None:
+            claim.contradiction_count += 1
+            claim.verification_state = VerificationState.contested
+            session.add(claim)
+
+    session.add(report)
+    session.commit()
+    session.refresh(report)
+    return report
+
+
+# ─────────────────────────────────────────────────────────────
+#  SUBMISSIONS: MINE, AND THE HUMAN REVIEW  (§7, §6.7)
+# ─────────────────────────────────────────────────────────────
+
+
+def submissions_for_candidate(
+    session: Session, candidate_id: uuid.UUID
+) -> list[ExperienceSubmission]:
+    """`GET /submissions/mine`.
+
+    Soft-deleted rows are excluded: a student who deleted a submission should
+    not have to see it again in order to believe it went.
+    """
+    return list(
+        session.exec(
+            select(ExperienceSubmission).where(
+                ExperienceSubmission.candidate_id == candidate_id,
+                ExperienceSubmission.deleted_at == None,  # noqa: E711
+            )
+        )
+    )
+
+
+def review_submission(
+    session: Session,
+    submission_id: uuid.UUID,
+    *,
+    accepted: bool,
+    note: str = "",
+) -> ExperienceSubmission | None:
+    """§6.7's queue, closed by a person.
+
+    Accepting clears the flag and lets the submission's claims stand.
+    Rejecting takes the same path a student's own deletion takes — the
+    evidence is withdrawn and every claim it supported is re-verified —
+    because a submission that failed review must not go on propping up a
+    corroboration count it should never have contributed to.
+    """
+    submission = session.get(ExperienceSubmission, submission_id)
+    if submission is None or submission.deleted_at is not None:
+        return None
+
+    submission.verification_reviewed_by_human = True
+    if note:
+        submission.verification_flags = [*submission.verification_flags, f"review: {note}"]
+    session.add(submission)
+    session.commit()
+
+    if not accepted:
+        return delete_submission(session, submission_id)
+
+    session.refresh(submission)
+    reverify_company(session, submission.company_id)
+    return submission
+
+
+# ─────────────────────────────────────────────────────────────
+#  HANDOFFS  (FR-15.12) — M15 configures, another module runs it
+# ─────────────────────────────────────────────────────────────
+
+HANDOFF_MODULE = {"prep_plan": "M16", "mock": "M06", "drill": "M05"}
+
+
+def build_handoff(
+    session: Session,
+    company_id: uuid.UUID,
+    *,
+    kind: str,
+    candidate_id: uuid.UUID | None = None,
+    days: int | None = None,
+    variant_id: uuid.UUID | None = None,
+    mastery_fetch=None,
+    deps=None,
+) -> dict | None:
+    """FR-15.12 — the config for a plan (M16), a mock (M06) or a drill (M05).
+
+    M15 never calls those modules; it assembles what they would need and hands
+    it over. That is why `feeds` and `depends_on` are different lists in
+    `module.json`: a module we hand TO may be absent without this one
+    degrading, and the student still gets the config plus the sentence naming
+    what would have run it (§17.11).
+
+    Every field is drawn from the corpus. Where the corpus cannot say
+    something, the key is absent rather than defaulted — the same rule the
+    preparation block follows, and for the same reason: a mock configured from
+    invented rounds is worse practice than no mock, and the student has no way
+    to tell which one they got.
+    """
+    page = get_company_page(
+        session,
+        company_id,
+        variant_id=variant_id,
+        candidate_id=candidate_id,
+        mastery_fetch=mastery_fetch,
+        deps=deps,
+    )
+    if page is None:
+        return None
+
+    process = page.fact_blocks.get(BlockKind.process)
+    handoff: dict = {
+        "kind": kind,
+        "module": HANDOFF_MODULE.get(kind, ""),
+        "company_id": str(company_id),
+        "company": page.company_name,
+        "drive_variant_id": str(variant_id) if variant_id else None,
+        "based_on_reports": page.report_count,
+        "data_sufficiency": str(page.data_sufficiency),
+        "rounds": [
+            {
+                "text": claim.text,
+                "corroboration_count": claim.corroboration_count,
+                "verification_state": str(claim.verification_state),
+            }
+            for claim in (process.claims if process else [])
+        ],
+        "topics": [
+            {"topic": q.topic, "matches_gap": q.matches_gap}
+            for q in page.ranked_questions[:10]
+            if q.topic
+        ],
+    }
+    if days is not None:
+        handoff["days"] = days
+    if page.preparation is not None:
+        handoff["weakest_topics"] = page.preparation.weakest
+    return handoff

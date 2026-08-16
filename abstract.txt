@@ -1,0 +1,140 @@
+Abstract:
+
+Technical interviews and group discussions are important stages of campus
+recruitment, but existing preparation platforms often provide static question
+banks and generic feedback without continuously adapting to a student's
+individual strengths and weaknesses. Students may practice Data Structures and
+Algorithms (DSA), Object-Oriented Programming (OOP), Database Management Systems
+(DBMS), Computer Networks (CN), programming languages, and interview questions
+independently, but lack a unified platform that tracks their long-term progress
+and provides realistic, personalized preparation. Placement cells face the same
+problem at cohort scale, since one-to-one mock interviews cannot be arranged for
+every student across every domain. To address this problem, this project
+proposes MNEMOS, an AI-Based Adaptive Interview Preparation and Assessment
+Platform using an agentic AI architecture.
+
+The proposed system consists of multiple specialized agents coordinated by a
+central orchestration and learner-management layer, implemented as a supervised
+state machine rather than as free-form conversation between agents. Sub-agents
+do not communicate with one another directly; all context and results pass
+through the orchestrator using typed contracts, and every agent is assigned its
+own model tier, token budget and timeout. Control flow is therefore
+deterministic, each session is replayable from its recorded trace, and the
+contribution of an individual agent can be measured by ablating it.
+Personalization begins with an ingestion layer that converts an uploaded resume,
+a pasted job description and a linked code repository into structured claims,
+weighted requirements and verified artifacts, so that preparation is grounded in
+the student's own material rather than in generic content.
+
+Underlying every agent is a single shared learner model. Instead of each agent
+maintaining a private history, all agents read a common skill graph before
+acting and write evidence-linked observations back to it afterwards, with
+mastery represented as an uncertainty-aware belief that decays over time in the
+absence of practice. A weakness observed during an interview session is
+therefore already known to the technical preparation agent in the next session.
+This persistent learner memory stores topic mastery, previous attempts, coding
+performance, recurring mistakes and assessment history, and it is what allows
+the platform to behave as one system rather than as a collection of independent
+tools.
+
+An Adaptive Technical Preparation Agent evaluates the student's initial
+knowledge through a baseline assessment and maintains a topic-wise skill
+profile. Item difficulty is calibrated from observed response data using Item
+Response Theory, and each subsequent question is selected adaptively to maximize
+the information gained about the student's ability, subject to topic-coverage
+balancing, so that difficulty progression is measured rather than assumed. Weak
+areas receive additional practice and guidance, whereas consistently strong
+areas are advanced to higher-level concepts. Programming practice is executed
+rather than merely read: submissions run in a sandboxed runtime against hidden
+test cases, complexity is measured both empirically and from the abstract syntax
+tree, and the coding trace, including pauses, revisions and changes of approach,
+is recorded as evidence. A related aptitude and online-assessment component
+reproduces the sectional timing, cutoffs and negative marking of campus online
+tests.
+
+A dedicated Group Discussion (GD) Agent provides realistic GD practice through
+multiple AI sub-agents representing different participant behaviors and
+viewpoints, including deliberately disruptive roles, since redirecting a
+dominating or obstructive participant is itself a tested GD skill. Students can
+practice individually with AI participants or join multiplayer sessions in live
+rooms with scheduled turn-taking, where AI agents occupy the remaining seats or
+moderate. Sessions can cover current affairs, social issues, business and
+economy, abstract and controversial topics, and case studies, and an
+information-retrieval component obtains recent topics from reliable sources so
+that students remain updated with current trends. Contribution is scored as
+novelty, uptake and floor dynamics rather than as speaking time.
+
+The Interview Agent simulates realistic technical and behavioral interviews
+through specialized sub-agents for coding, technical concepts, scenario-based
+questions, HR questions and stress interviews, with difficulty, hints and
+question selection adapting according to the student's performance. Because an
+interview is a spoken exchange, a voice layer provides streaming speech
+recognition and synthesis with endpoint detection and barge-in handling, so that
+the agent knows when the student has finished speaking and yields the floor when
+interrupted. The system can also incorporate computer-vision-based analysis of
+observable interview behavior such as eye-gaze direction, head stability and
+posture. These signals are operationally defined and reported as a separate
+delivery dimension; the system does not infer emotion, personality or
+hireability, and delivery measurements never contribute to the
+technical-correctness score. After sufficient preparation, the system conducts a
+complete adaptive mock interview combining multiple interview components.
+
+A key feature of the proposed platform is its fair and evidence-based evaluation
+mechanism. Instead of relying solely on an LLM prompt to generate scores,
+responses are evaluated using a hybrid framework consisting of predefined
+rubrics, deterministic checks, semantic analysis, concept coverage, factual
+correctness, response structure, coding test-case execution, and other
+measurable performance indicators. Every scored dimension must cite a verbatim
+span of the student's own answer as its justification, and a dimension that
+cannot cite evidence is rejected rather than reported. Scoring is performed by
+an evaluator that is blind to candidate identity and independent of the agent
+that conducted the interview, disagreement within an evaluator ensemble is
+adjudicated, and the resulting scores are calibrated against ratings from
+multiple human raters using standard agreement measures. Two fairness rules are
+enforced throughout: a missing input such as an unavailable camera or microphone
+narrows the scope of the assessment and is reported as not measured rather than
+as a zero, and scoring is audited so that accented English is not penalized.
+LLMs are therefore used primarily for semantic interpretation and personalized
+feedback, while the final evaluation is produced by a structured scoring
+pipeline, improving consistency, transparency and reliability compared with a
+conventional chatbot-based assessment.
+
+Additionally, a Company Intelligence Agent retrieves and organizes
+company-specific information such as recent developments, products, projects,
+technologies, business areas and recruitment-related information, and predicts
+the questions a given company is most likely to ask. Because stale or invented
+company information is more damaging than no information, every rendered fact
+carries its source, retrieval date and corroboration count. A fact is presented
+as confirmed only when it is supported by at least two independent sources or by
+a verified post-drive student submission; single-sourced items are displayed
+separately as community-reported. The corpus is built from verified student
+submissions, placement-cell archives and official company sources rather than
+from unrestricted web scraping, and this material is used to generate
+company-specific preparation content and interview scenarios.
+
+The platform is completed by three supporting components. A counselling and
+readiness component reads the longitudinal record to detect plateaus and
+regressions, locate the underlying prerequisite gap, and distinguish a student
+who does not know a topic from one who knows it but cannot articulate it or who
+fails under pressure, issuing a small number of grounded actions and a readiness
+forecast. An integrity component treats collapse under deeper probing as the
+primary indicator of an unaided answer rather than accusing the student, since
+copied answers remain fluent at the surface and fail when interrogated in depth;
+every flag is evidence-linked and appealable, and nothing results in an
+automatic failure. Finally, a reporting layer renders per-session feedback, a
+longitudinal progress view for the student, and a cohort-level dashboard through
+which a placement cell can identify batch-wide skill gaps and students who need
+intervention, with every reported number traceable to the evidence that produced
+it.
+
+The system is being developed as a twelve-month build validated with a live
+student cohort in cooperation with an institutional placement cell. Evaluation
+of the platform itself is measured as agreement between its scores and human
+expert ratings on a held-out set of answers, as the proportion of scores that
+carry retrievable supporting evidence, and as measured improvement in student
+performance across repeated sessions.
+
+Keywords: Agentic AI, Adaptive Learning, Multi-Agent Systems, AI Interviewer,
+Group Discussion, Personalized Learning, Learner Modeling, Interview Assessment,
+Item Response Theory, Rubric-Based Evaluation, Evidence-Grounded Assessment,
+Multimodal Analysis, Retrieval-Augmented Generation, Large Language Models.

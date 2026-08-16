@@ -139,10 +139,12 @@ Backend/backend_M15_Company_Guider/
   llm.py          the ONLY route to a model; provider, tiers, telemetry
   keys.py         credential loading and multi-key load splitting
   schema.py       additive schema repair on startup
+  archive.py      §6.x placement-cell archive rules (FR-15.15), pure
   jobs/           offline runners — nothing here is on a request path
                   curate.py loads the hand-curated source table
+                  archive.py imports a placement-cell export
   service.py      orchestration over the database
-  tests/          216 tests, 35 of them release gates
+  tests/          254 tests, 35 of them release gates
 
 Frontend/frontend_M15_Company_Guider/
   src/ui/         the design layer: tokens, app shell, ⌘K, primitives
@@ -164,7 +166,7 @@ objects, so the rules test without a database.
 
 ```bat
 cd Backend
-.venv\Scripts\python -m pytest -q          :: 216 tests
+.venv\Scripts\python -m pytest -q          :: 254 tests
 .venv\Scripts\python -m pytest -m gate -q  :: 35 release gates
 .venv\Scripts\python -m ruff check .
 
@@ -226,6 +228,38 @@ Neither needs a key to run the app. With none configured the page renders, the
 generated block is omitted, and it says which feature is missing and why — the
 same rule a missing upstream module follows. Copy
 [`required_keys.txt`](required_keys.txt) to `keys.txt` to switch them on.
+
+---
+
+## What M15 hands to other modules
+
+M15 has no `depends_on` it cannot live without, but it **feeds** four modules.
+It never calls them — it assembles the config and hands it over, so a missing
+module narrows what a student can do next without breaking this page.
+
+| Endpoint | Hands to | Carries |
+|---|---|---|
+| `POST /v1/companies/{id}/prep-plan` `{days}` | **M16** | rounds, gap-ranked topics, weakest topics, days |
+| `POST /v1/companies/{id}/mock` | **M06** | the reported round format for this drive |
+| `POST /v1/companies/{id}/drill` | **M05** | topic-matched practice targets |
+| `GET /v1/companies/{id}/questions?ranked_for=` | **M05** | reported questions in §6.9's order |
+
+Every response names `target_module` and `target_available`. When the target
+is down the config is still returned with a sentence saying which module would
+have run it — the alternative was a button that looked live and did nothing.
+
+Loading a placement-cell export (FR-15.15, the cold-start answer for the
+process half of the page):
+
+```bat
+.venv\Scripts\python -m backend_M15_Company_Guider.jobs.archive --dry-run cell_2026.csv
+.venv\Scripts\python -m backend_M15_Company_Guider.jobs.archive --load    cell_2026.csv
+```
+
+Columns: `company, drive_date, campus, rounds, eligibility, package_lpa,
+questions` — `rounds` and `questions` are `|`-separated. Unknown companies are
+**skipped and named, never created**: company identity is §3.2.2's one
+expensive mistake, and one drive is one source however many lines it occupies.
 
 ---
 

@@ -22,6 +22,9 @@ from sqlmodel import Session, select
 from . import service
 from .ingest import pipeline
 from .models import (
+    BlockKind,
+    Claim,
+    ClaimReport,
     Company,
     CompanyPage,
     DriveVariant,
@@ -33,12 +36,15 @@ from .models import (
     ModelCall,
     OfficialSources,
     OfficialSourcesIn,
+    PreparationCoverage,
     RankedQuestion,
     RatingAggregate,
     RenderedExperience,
     RenderedTalkingPoint,
+    ReportReason,
     Takedown,
     TakedownIn,
+    VerificationState,
 )
 
 router = APIRouter(prefix="/v1", tags=["M15 Company Guider"])
@@ -202,6 +208,146 @@ def _fetch_candidate_mastery(
     return measured
 
 
+@router.post("/companies/{company_id}/page/refresh", response_model=CompanyPage)
+def refresh_page(
+    company_id: uuid.UUID,
+    variant: uuid.UUID | None = None,
+    campus: str = "",
+    session: Session = Depends(get_session),
+) -> CompanyPage:
+    """Force re-assembly (§7).
+
+    Assembly is already computed per request rather than cached in a table, so
+    what this actually forces is **re-verification**: corroboration counts,
+    promotion and staleness are re-derived from the corpus as it stands now.
+    That is the operation someone reaches for after importing an archive or
+    resolving a correction, and doing it by hand in a shell is how a page
+    stays stale for a week.
+    """
+    if session.get(Company, company_id) is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "company not found")
+    service.reverify_company(session, company_id)
+    page = service.get_company_page(
+        session, company_id, variant_id=variant, campus=campus, deps=dependency_registry()
+    )
+    if page is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "company not found")
+    return page
+
+
+@router.get("/companies/{company_id}/preparation", response_model=PreparationCoverage | None)
+def get_preparation(
+    company_id: uuid.UUID,
+    for_candidate: uuid.UUID,
+    variant: uuid.UUID | None = None,
+    session: Session = Depends(get_session),
+) -> PreparationCoverage | None:
+    """This student's coverage against this drive (§7, FR-15.11).
+
+    `null` rather than an empty shape when M04 is down, the corpus is too thin
+    to compare against, or M04 has measured none of these topics — three
+    different reasons for the same honest answer, and `GET /page` carries the
+    one that applies in `degraded`.
+    """
+    deps = dependency_registry()
+    fetch = _mastery_fetcher(for_candidate) if deps.is_available("M04") else None
+    page = service.get_company_page(
+        session,
+        company_id,
+        variant_id=variant,
+        candidate_id=for_candidate,
+        mastery_fetch=fetch,
+        deps=deps,
+    )
+    if page is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "company not found")
+    return page.preparation
+
+
+class HandoffRequest(BaseModel):
+    for_candidate: uuid.UUID | None = None
+    days: int | None = None
+
+
+@router.post("/companies/{company_id}/prep-plan", tags=["handoff"])
+def prep_plan(
+    company_id: uuid.UUID,
+    payload: HandoffRequest,
+    variant: uuid.UUID | None = None,
+    session: Session = Depends(get_session),
+) -> dict:
+    """FR-15.12 — a plan config, handed to M16. We never call M16."""
+    return _handoff(session, company_id, "prep_plan", payload, variant)
+
+
+@router.post("/companies/{company_id}/mock", tags=["handoff"])
+def mock(
+    company_id: uuid.UUID,
+    payload: HandoffRequest,
+    variant: uuid.UUID | None = None,
+    session: Session = Depends(get_session),
+) -> dict:
+    """FR-15.12 — a mock configured to this company's reported format, for M06."""
+    return _handoff(session, company_id, "mock", payload, variant)
+
+
+@router.post("/companies/{company_id}/drill", tags=["handoff"])
+def drill(
+    company_id: uuid.UUID,
+    payload: HandoffRequest,
+    variant: uuid.UUID | None = None,
+    session: Session = Depends(get_session),
+) -> dict:
+    """FR-15.12 — topic-matched practice, for M05."""
+    return _handoff(session, company_id, "drill", payload, variant)
+
+
+def _handoff(
+    session: Session,
+    company_id: uuid.UUID,
+    kind: str,
+    payload: HandoffRequest,
+    variant: uuid.UUID | None,
+) -> dict:
+    """One implementation behind three verbs.
+
+    The receiving module is named in the response whether or not it is
+    running. M15 hands over; it does not dispatch — so a student gets the
+    config and the sentence saying which module would have run it, rather than
+    a button that looked live and did nothing (§17.11).
+    """
+    deps = dependency_registry()
+    fetch = (
+        _mastery_fetcher(payload.for_candidate)
+        if payload.for_candidate is not None and deps.is_available("M04")
+        else None
+    )
+    config = service.build_handoff(
+        session,
+        company_id,
+        kind=kind,
+        candidate_id=payload.for_candidate,
+        days=payload.days,
+        variant_id=variant,
+        mastery_fetch=fetch,
+        deps=deps,
+    )
+    if config is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "company not found")
+
+    target = config["module"]
+    available = deps.is_available(target)
+    return {
+        "handoff": config,
+        "target_module": target,
+        "target_available": available,
+        # Rule 1: the wait, or the absence, always has a name.
+        "note": None
+        if available
+        else f"{target} is not running — this config is ready for it when it is",
+    }
+
+
 @router.get("/deps", response_model=list[DependencyStatus], tags=["meta"])
 def dependency_health() -> list[DependencyStatus]:
     """Which upstream modules are up, and what breaks when they are not.
@@ -320,6 +466,137 @@ def mark_helpful(
 def get_review_queue(session: Session = Depends(get_session)) -> list[ExperienceSubmission]:
     """Review queue for the placement cell or team (§6.7)."""
     return service.review_queue(session)
+
+
+@router.get("/submissions/mine", response_model=list[ExperienceSubmission])
+def my_submissions(
+    candidate_id: uuid.UUID,
+    session: Session = Depends(get_session),
+) -> list[ExperienceSubmission]:
+    """What this student has contributed (§7).
+
+    The corpus asks students to give before it gives back, so it owes them a
+    view of what they gave — and a deletion they can find without support.
+    """
+    return service.submissions_for_candidate(session, candidate_id)
+
+
+class SubmissionReview(BaseModel):
+    accepted: bool
+    note: str = ""
+
+
+@router.post("/submissions/{submission_id}/review", response_model=ExperienceSubmission | None)
+def review_submission(
+    submission_id: uuid.UUID,
+    payload: SubmissionReview,
+    session: Session = Depends(get_session),
+) -> ExperienceSubmission | None:
+    """Close a queued submission (§6.7).
+
+    Rejecting withdraws the evidence and re-verifies every claim it supported,
+    so a submission that failed review stops propping up a corroboration count
+    it should never have contributed to. The response is the row after the
+    fact; `null` when a rejection soft-deleted it.
+    """
+    if session.get(ExperienceSubmission, submission_id) is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "submission not found")
+    return service.review_submission(
+        session, submission_id, accepted=payload.accepted, note=payload.note
+    )
+
+
+# ─────────────────────────────────────────────────────────────
+#  CLAIMS AND THE CORRECTION PATH  (FR-15.14)
+# ─────────────────────────────────────────────────────────────
+
+
+@router.get("/companies/{company_id}/claims", response_model=list[Claim])
+def list_claims(
+    company_id: uuid.UUID,
+    block: BlockKind | None = None,
+    state: VerificationState | None = None,
+    variant: uuid.UUID | None = None,
+    session: Session = Depends(get_session),
+) -> list[Claim]:
+    """The corpus behind the page (§7) — what a fact block is assembled from."""
+    return service.claims_for_company(
+        session, company_id, block=block, state=state, variant_id=variant
+    )
+
+
+class ClaimReportIn(BaseModel):
+    reason: ReportReason = ReportReason.other
+    note: str = ""
+    candidate_id: uuid.UUID | None = None
+
+
+@router.post(
+    "/claims/{claim_id}/report",
+    response_model=ClaimReport,
+    status_code=status.HTTP_201_CREATED,
+)
+def report_claim(
+    claim_id: uuid.UUID,
+    payload: ClaimReportIn,
+    session: Session = Depends(get_session),
+) -> ClaimReport:
+    """"Something wrong?" (FR-15.14).
+
+    Recording a report does not move the claim. One account against the eight
+    a claim already rests on is evidence about that student's round, not about
+    the company, and a single report demoting a corroborated fact would hand
+    any reader an edit button on everybody else's page. It queues a human, and
+    the student is told that is what happened.
+    """
+    report = service.report_claim(
+        session,
+        claim_id,
+        reason=payload.reason,
+        note=payload.note,
+        candidate_id=payload.candidate_id,
+    )
+    if report is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "claim not found")
+    return report
+
+
+@router.get("/admin/claim-reports", response_model=list[ClaimReport], tags=["admin"])
+def list_claim_reports(
+    include_reviewed: bool = False,
+    session: Session = Depends(get_session),
+) -> list[ClaimReport]:
+    """A correction path with no queue behind it is a suggestion box."""
+    return service.claim_report_queue(session, include_reviewed=include_reviewed)
+
+
+class ClaimReportResolution(BaseModel):
+    upheld: bool
+    resolution: str = ""
+    reviewed_by: str = ""
+
+
+@router.post(
+    "/admin/claim-reports/{report_id}/resolve", response_model=ClaimReport, tags=["admin"]
+)
+def resolve_claim_report(
+    report_id: uuid.UUID,
+    payload: ClaimReportResolution,
+    session: Session = Depends(get_session),
+) -> ClaimReport:
+    """Upholding marks the claim contested, never deleted — the page then
+    shows both accounts, which is what §6.4 does with every disagreement.
+    Removal is the takedown path and a different decision."""
+    report = service.resolve_claim_report(
+        session,
+        report_id,
+        upheld=payload.upheld,
+        resolution=payload.resolution,
+        reviewed_by=payload.reviewed_by,
+    )
+    if report is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "report not found")
+    return report
 
 
 # ─────────────────────────────────────────────────────────────

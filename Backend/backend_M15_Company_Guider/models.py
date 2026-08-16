@@ -464,6 +464,56 @@ class TalkingPoint(SQLModel, table=True):
     generated_at: datetime = Field(default_factory=_utcnow)
 
 
+class ReportReason(StrEnum):
+    """Why a student says a fact is wrong.
+
+    A free-text box alone would make every report a reading task; a dropdown
+    alone would lose the one detail that makes a report actionable. Both, and
+    the reason drives what happens next: `outdated` is a staleness signal,
+    `never_happened` is a corroboration signal, and they are not the same
+    correction.
+    """
+
+    outdated = "outdated"
+    never_happened = "never_happened"
+    wrong_detail = "wrong_detail"
+    not_this_company = "not_this_company"
+    other = "other"
+
+
+class ClaimReport(SQLModel, table=True):
+    """FR-15.14 — "Something wrong?", and the review that follows it.
+
+    A report is NOT a vote and does not move a claim on its own. One student
+    saying "they don't ask DSA" against eight reports that say otherwise is
+    evidence about that student's round, not about the company, and letting a
+    single report demote a corroborated claim would hand any one person an
+    edit button on everybody else's page.
+
+    What it does do is queue a human look, and record that the student was
+    heard. §17.9's rule applies here too: the fix for a wrong fact is more
+    evidence, not fewer facts.
+    """
+
+    __tablename__ = "m15_claim_report"
+
+    id: uuid.UUID = Field(default_factory=uuid.uuid4, primary_key=True)
+    claim_id: uuid.UUID = Field(foreign_key="m15_claim.id", index=True)
+    company_id: uuid.UUID = Field(foreign_key="m15_company.id", index=True)
+    #: Nullable: the correction path is open to anyone reading the page, and
+    #: requiring identity would suppress exactly the reports worth having.
+    candidate_id: uuid.UUID | None = Field(default=None, index=True)
+    reason: ReportReason = ReportReason.other
+    note: str = ""
+    created_at: datetime = Field(default_factory=_utcnow, index=True)
+
+    reviewed_at: datetime | None = None
+    reviewed_by: str = ""
+    #: What the reviewer did, in the words the student is shown.
+    resolution: str = ""
+    upheld: bool | None = None
+
+
 # ─────────────────────────────────────────────────────────────
 #  API / COMPUTED CONTRACTS  (not persisted)
 # ─────────────────────────────────────────────────────────────
