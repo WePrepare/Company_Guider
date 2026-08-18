@@ -26,7 +26,7 @@ its absence removes a FEATURE — never the page, and never silently.
 
   M02     role archetype + coverage plan  Drive-variant role matching falls
           (JD Parser)                     back to the corpus's own labels.
-                                          Repo: .../JD_Parser
+                                          Repo: .../jd-parser-coverage
                                           Health: GET :8102/health
 
 This is the platform's Rule 2 applied to services rather than to students:
@@ -53,10 +53,10 @@ are safe; removing or renaming a field is a breaking change for five modules.
 
 SHARED PLATFORM CODE  —  a versioned dependency, not a copy
 -------------------------------------------------------------------------------
-    https://github.com/MNEMOS-PREP/Platform_Core   (public)   pinned at v0.4.0
+    https://github.com/MNEMOS-PREP/Platform_Core   (public)   pinned at v0.5.0
 
-  Frontend   "@ai/core": "github:MNEMOS-PREP/Platform_Core#v0.1.0"
-  Backend    ai-core @ git+https://github.com/MNEMOS-PREP/Platform_Core@v0.4.0#subdirectory=python
+  Frontend   "@ai/core": "github:MNEMOS-PREP/Platform_Core#v0.5.0"
+  Backend    ai-core @ git+https://github.com/MNEMOS-PREP/Platform_Core@v0.5.0#subdirectory=python
 
 **The provenance components are a platform contract, not module code.**
 `SourceChip`, `CommunityTray`, `ContestedFact`, `StaleBadge` and
@@ -121,7 +121,7 @@ the point: the page tells you what is missing rather than pretending.
     start_all.bat                  the same, plus every sibling module repo
 
 `start_all.bat` reads the `depends_on` list above, looks for each repo checked
-out beside this one (`..\Memory`, `..\JD_Parser`), and launches the
+out beside this one (`..\Memory`, `..\jd-parser-coverage`), and launches the
 ones it finds into the SAME terminal window — so one control tab closes all of
 them. A sibling that is not on disk is skipped silently, because that is the
 normal case and not an error. Running `start_company.bat` and then

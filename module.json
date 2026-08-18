@@ -11,7 +11,7 @@
   },
   "core": {
     "repo": "https://github.com/MNEMOS-PREP/Platform_Core",
-    "version": "v0.4.0"
+    "version": "v0.5.0"
   },
 
   "_comment_depends_on": [
@@ -36,7 +36,7 @@
     {
       "module": "M02",
       "name": "JD Parser & Coverage Planner",
-      "repo": "https://github.com/MNEMOS-PREP/JD_Parser",
+      "repo": "https://github.com/MNEMOS-PREP/jd-parser-coverage",
       "reason": "role archetype and coverage plan for drive-variant matching",
       "on_missing": "Role matching — needs M02 JD Parser. We fall back to the labels students reported themselves, which are usually enough.",
       "base_url": "http://127.0.0.1:8102",
