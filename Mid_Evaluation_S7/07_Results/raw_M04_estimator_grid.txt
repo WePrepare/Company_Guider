@@ -1,0 +1,42 @@
+M04 Skill Graph - estimator mis-specification grid + cold-start wash-out
+Captured: 2026-08-18 12:28 UTC
+Command: python -m backend_M04_Skill_Graph_Memory.jobs.simulate
+Config: 200 students x 6 sessions x 5 items, seed 4
+========================================================================
+
+
+  Mis-specification grid — 200 students x 6 sessions x 5 items, seed 4
+
+  ok  matched              2pl            -> 2pl        r=0.934 (floor 0.90)  bias=+0.014  rmse=0.357  se_ratio=0.82
+       sanity, not a result: this passes on almost any implementation
+  ok  model mis-spec       grm            -> 2pl        r=0.939 (floor 0.80)  bias=-0.421  rmse=0.558  se_ratio=0.83
+       graded data collapsed to right/wrong — the cost of NOT shipping GRM
+  ok  local dependence     2pl            -> 2pl        r=0.915 (floor 0.80)  bias=-0.021  rmse=0.406  se_ratio=0.93
+       responses correlated within a session, scored as independent
+  ok  parameter drift      2pl            -> 2pl        r=0.935 (floor 0.75)  bias=+0.021  rmse=0.386  se_ratio=0.86
+       20% drift in b: M05 recalibrated and we scored on stale params
+  ok  non-normal ability   2pl            -> 2pl        r=0.954 (floor 0.80)  bias=-0.012  rmse=0.413  se_ratio=0.90
+       a genuinely bimodal cohort under a normal prior
+
+  Cold-start wash-out — how much of a cohort prior survives
+
+    gap = 0.25 logits (capped)
+      n=0  remaining +0.250  still showing
+      n=1  remaining +0.165  still showing
+      n=2  remaining +0.123  still showing
+      n=3  remaining +0.096  washed out
+      n=4  remaining +0.079  washed out
+      n=5  remaining +0.064  washed out
+      n=6  remaining +0.052  washed out
+
+    gap = 2.00 logits (uncapped, for contrast)
+      n=0  remaining +2.000  still showing
+      n=1  remaining +1.315  still showing
+      n=2  remaining +0.978  still showing
+      n=3  remaining +0.767  still showing
+      n=4  remaining +0.630  still showing
+      n=5  remaining +0.515  still showing
+      n=6  remaining +0.420  still showing
+
+  All cells clear their floors (AC-4.4).
+

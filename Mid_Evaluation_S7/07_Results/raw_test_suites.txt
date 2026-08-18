@@ -1,0 +1,60 @@
+Full test-suite run across all seven repositories
+Captured: 2026-08-18 17:43 UTC
+Command: python -m pytest -q  (and -m gate for acceptance gates)
+Run offline: no API key, no network, no socket opened by any test.
+========================================================================
+
+--- M15 Company Guider ---
+260 passed, 18 warnings in 18.39s
+  gates: 35 passed, 225 deselected, 18 warnings in 1.12s
+
+--- M04 Skill Graph ---
+137 passed, 5 warnings in 70.86s (0:01:10)
+  gates: 16 passed, 121 deselected, 5 warnings in 12.30s
+
+--- M05 Question Intelligence ---
+75 passed, 12 warnings in 19.84s
+  gates: 11 passed, 64 deselected, 12 warnings in 3.36s
+
+--- M13 Evaluation Engine ---
+135 passed, 26 warnings in 6.04s
+  gates: 25 passed, 110 deselected, 26 warnings in 5.32s
+
+--- M02 JD Parser & Coverage Planner ---
+13 passed, 1 warning in 0.18s
+  gates: 13 deselected, 1 warning in 0.01s
+  NOTE: no test in this repository carries the `gate` marker. The module's
+  specification defines acceptance criteria (M02 §13); none are marked yet.
+
+--- M01 Resume Ingestion & Claim Extraction ---
+9 passed, 1 warning in 0.11s
+  gates: 9 deselected, 1 warning in 0.01s
+  NOTE: no test in this repository carries the `gate` marker. The module's
+  specification defines acceptance criteria (M01 §13); none are marked yet.
+
+--- Platform_Core (shared package) ---
+56 passed in 3.98s
+  (no gates: the package has no release-blocking acceptance criteria of its
+   own; its contracts are gated by the modules that consume them)
+
+========================================================================
+TOTAL: 685 passed, 0 failed
+GATES: 87 passed across four modules; M01 and M02 declare none
+
+The warning counts are higher than the previous capture because the pinned
+FastAPI now emits a StarletteDeprecationWarning per TestClient construction
+(`httpx` with `starlette.testclient`). It is a dependency notice, not a test
+failure, and it is reported here rather than filtered so the raw output matches
+what a re-run produces.
+
+Reproduction, per repository:
+
+    cd <repo>
+    Backend/.venv/Scripts/python -m pytest -q
+    Backend/.venv/Scripts/python -m pytest -q -m gate
+
+Platform_Core is a library rather than a service and has no Backend/ directory:
+
+    cd Platform_Core/python
+    set PYTHONPATH=.
+    python -m pytest -q

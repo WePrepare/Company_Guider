@@ -1,0 +1,57 @@
+problem statement:
+AI interview platform adaptive :
+
+1. An agent that deals with all core subjects/topics ie DSA,OOP's,CN,DBMS.Also student can practice languages here to get better at coding.
+this should be adaptive : SKill progression according to the students performance should be progressive
+
+Student should be able to practice any of these accordingly . And the agent should test the students knowledge frequently based on the particular skill progression. And the agent should also have long term memory to keep track students performance.
+
+2. GD agent that will have sub agents which will take multiple roles during the gd practice and can help student practice this and give real gd feel and also student can select modes to practice gd on different topics like abstract controversial.
+
+Current Affairs, Social Issues, Business and Economy, Abstract Topics, and Case Studies
+these can be the topics 
+and a sub agent should fetch these to keep check on the trends currently going and keep the student updated with any topic 
+
+Student can either practice solo with these sub agents or can be multiplayer and the ai agent also taking part in it
+
+3. An Interview Agent : Makes or helps students to prepare for interview the agents make the student feel like a real interview detects students eye contacts posture ..to score the student performance and here also the skill progression is there initially student will be 
+helped if he or she fails as the student progresses the difficulty should also increase .Student should also be able to select mode ie
+Stress interview Scenario based questions coding questions these will be handled by sub agents that also progress and adapt according to the student performance then at last there will be an agent that based on how will if the student has performed well Will take a mock interview
+this keeps on going if the student wants to practice and improve certain areas 
+
+4. Company based agent: Nowadays students should know details about the company should frequently keep tabs on what the company is doing their projects their interests their recent news this is some task to do so we plan to have an agent that does this all work 
+Suppose a student searches anything this agent will fetch it and give it to the 
+
+also
+for the interview section
+the student will answer and our agent should evaluate accordingly
+and algorithm to evaluate accordingly and not just a prompt to the LLM..cause we need the evaluation to be fair so it should it evaluate like a proper ai interviewer and not like some chatbot or llm
+
+
+5. Evaluation agent : the answer should be scored by a proper process and not by sending it to an LLM and taking whatever number comes back. It should load the rubric for that question, check whether the student actually covered the key points, run the test cases if it is a coding answer, use the LLM only for the part that genuinely needs judgement, and then give a score along with the reason and the exact line of the answer that earned it. The same rubric and the same process for every agent, so a score from the interview agent and a score from the GD agent mean the same thing.
+
+6. Main orchestrator agent : there should be one main agent sitting above all the other agents. When a student starts something, this agent reads who the student is, what they have done before and what they are weak at, then decides which agent to call and which sub agent inside it, passes that context down, collects the result, updates the student record and decides what should happen next. The agents should not call each other directly. Everything goes through this one, so adding a new agent later does not break the rest.
+
+7. Shared skill progression and long term memory : right now skill progression is written under each agent separately, but it should be one shared thing that every agent reads and writes. If the interview agent finds the student is weak in DBMS, the core subject agent should already know that the next time the student practices. The memory should hold which topics the student knows, how sure we are about it, when they last practiced it, and where exactly they broke down, and it should not reset between sessions.
+
+8. Code execution : since the student practices coding and languages, we need to actually run the code and not just read it. A few languages, run against hidden test cases in a sandbox, show which cases failed, and also record how they wrote it - where they got stuck, when they changed approach, how long they took.
+
+9. Voice : an interview is spoken, so the interview agent and the GD agent need voice. The student should be able to speak the answer, we convert it to text, the agent replies in voice, and it should know when the student has finished speaking and stop talking if the student starts speaking in between. Without this it feels like chatting, not interviewing.
+
+10. Vision : point 3 says we detect eye contact and posture. We also need to say what happens after that. The video frames go to a vision model, we get back where the student was looking, head position and posture, and this becomes a separate delivery score shown next to the content score. It must never be mixed into the knowledge score, and if the camera is off or the lighting is bad we show nothing instead of a wrong number.
+
+11. Multiplayer group discussion : for the GD with real friends we need live rooms - students joining the same room, audio reaching everyone, turn taking, and AI agents filling the empty seats. This needs a live connection, not normal request and response.
+
+12. Reports and progress : after every session the student should get a report with the score, what went well, what went wrong and what to do next. Over time there should also be a progress view showing whether they are improving, which topics are still weak, and whether they are ready for a drive. The placement cell should be able to see the batch level view.
+
+13. Fairness and integrity : every score should carry the evidence for it so the student can see why they got it. A student should not lose marks for things that are not their fault, like a bad mic or no camera. If we suspect the answer was copied or read out, we ask a deeper follow up question instead of accusing, and the student should be able to raise a dispute.
+
+
+this is the project idea
+
+now I need a detailed architecture 
+
+different layers 
+functionalities 
+Agentic AI architecture how will it happen 
+everything in detail
