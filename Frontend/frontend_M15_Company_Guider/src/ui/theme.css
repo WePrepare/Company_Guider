@@ -133,15 +133,6 @@
   --color-surface: oklch(1 0 0);
   --color-surface-sunken: oklch(0.968 0.004 264);
 
-  /* Things that genuinely float: popovers, the command palette, the source
-     list. `bg-surface-raised` was used in four places in @ai/core and defined
-     in none — and in Tailwind v4 a utility with no matching token is simply
-     never generated, so the source popover, the contested-fact cards and every
-     field on the submission form rendered with NO BACKGROUND, over whatever
-     text happened to be behind them. Defining it here fixes all four without a
-     core release. */
-  --color-surface-raised: oklch(1 0 0);
-
   /* ── edges ─────────────────────────────────────────────────────────────
      Three weights, because one token cannot do three jobs, and trying to make
      it do them is how "hairlines, not shadows" delivered a page with no edges
@@ -181,32 +172,20 @@
      the problem: it carries `.provenance` and `.rule-label` — every date,
      every source count, every corroboration number, the module's entire thesis
      — at 3.75:1. It is now 5.01:1 and `.provenance` is 12px rather than 11. */
-  --color-ink: oklch(0.19 0.018 264); /* 16.9 : canvas */
+  --color-ink: oklch(0.19 0.018 264); /* 17.54 : canvas */
   --color-ink-soft: oklch(0.44 0.016 264); /* 7.38 : canvas · 7.08 : sunken */
   --color-ink-faint: oklch(0.53 0.014 264); /* 5.01 : canvas · 4.81 : sunken */
 
   /* ── brand ─────────────────────────────────────────────────────────────
-     `--color-on-brand` is the fix for the worst measured failure in the app.
-     Dark mode lightens `brand` from L 0.47 to 0.72 — correct for a LINK on a
-     dark canvas, and fatal for a button, because every primary CTA hardcoded
-     `text-white`: white on #77a2fc is 2.51:1. That is "Submit", "Practise this
-     format", "Send to a reviewer" — every call to action in the module,
-     illegible, in the theme a student uses at 11 p.m.
-
-     Now the label travels with the fill. Light: white on a dark blue. Dark:
-     near-black ink on a light blue, which is what dark-mode buttons look like
-     in every product that has thought about it. */
+     A cooler hue than core's default, and that is ALL this overrides.
+     `--color-on-brand` — the token that stops a dark-mode button being white
+     on light blue at 2.51:1 — now lives in core beside the palette it protects,
+     along with `--color-surface-raised` and `--color-scrim`. They are platform
+     contracts, not this module's taste. */
   --color-brand: oklch(0.47 0.17 264); /* on-brand 7.08 · as text 6.72 */
   --color-brand-hover: oklch(0.41 0.175 264);
   --color-brand-soft: oklch(0.962 0.024 264);
   --color-brand-line: oklch(0.86 0.055 264);
-  --color-on-brand: oklch(1 0 0);
-
-  /* The modal scrim. A token rather than `bg-ink/45`, because `ink` inverts:
-     in dark mode `bg-ink/45` is a near-WHITE veil over a dark page. Alpha is
-     baked into the token so the utility stays `bg-scrim` in both themes and
-     no component has to know which one is active. */
-  --color-scrim: oklch(0.19 0.018 264 / 0.45);
 
   /* ── depth ─────────────────────────────────────────────────────────────
      Hairlines first, but not hairlines only. `--shadow-card: none` plus an
@@ -226,81 +205,45 @@
      prefers-reduced-motion via @ai/core's base layer. */
   --ease-out-soft: cubic-bezier(0.22, 0.61, 0.36, 1);
 
-  /* ── mastery states (M04) · dark values live below ──────────────────── */
-  --color-mastery-weak: oklch(0.62 0.15 66);
-  --color-mastery-ok: oklch(0.58 0.13 156);
-  --color-mastery-strong: oklch(0.48 0.132 156);
-
   /* ────────────────────────────────────────────────────────────────────────
-     Palettes the other eighteen modules need, and none of them had.
+     What used to be here, and where it went.
 
-     Ten §8 specifications reach for a colour that does not exist, and the
-     nearest thing to hand is always the verification palette. That is the
-     single most damaging thing that can happen to this design system: if a
-     failing unit test, a rejected candidate, a weak topic and a red-dot
-     recording indicator all render in `contested` red, then `contested` stops
-     meaning "reports disagree" and the platform's one real UI contract is
-     gone. Colour drift is not a style problem, it is a trust problem.
+     This block held `--color-mastery-*`, a six-hue categorical palette, a
+     five-step sequential ramp, five transient-session-state colours and an
+     evaluator-agreement hue — the families ten of the nineteen §8
+     specifications need and none of them had.
 
-     So the families are declared here, before the modules that need them get
-     built, with an explicit rule each.
+     Declaring them was right. Declaring them HERE was not. They are platform
+     semantics, and a module's design layer is the one place they cannot be
+     inherited from: M04 would have had no `--color-mastery-*` unless somebody
+     copied this file, and the moment a second repo holds a second definition of
+     "confirmed green" the platform's one real UI contract is gone. That is the
+     exact drift this file's own opening paragraph warns about, committed by
+     this file.
+
+     They live in `@ai/core` 0.7.0 now, beside the verification palette, and are
+     inherited by the import at the top. So is dark mode, for the same reason —
+     `MasteryBar` is core's component and had no dark values anywhere.
+
+     What stays below this line is what a MODULE legitimately owns: its type
+     scale, its surfaces, its rail, its depth, its motion.
      ──────────────────────────────────────────────────────────────────────── */
-
-  /* CATEGORICAL — identity, never quality (M08 node kinds, M14 participant
-     rings, M03 contributor series). Six hues, ordered by how far apart they
-     are for the commonest colour-vision deficiencies, each ≥4.6:1 on canvas so
-     it can carry a label as well as a fill. Never use these for a state. */
-  --color-cat-1: oklch(0.52 0.16 258); /* 5.32 : canvas */
-  --color-cat-2: oklch(0.52 0.13 175); /* 4.67 */
-  --color-cat-3: oklch(0.52 0.16 32); /* 5.66 */
-  --color-cat-4: oklch(0.5 0.15 310); /* 6.14 */
-  --color-cat-5: oklch(0.5 0.13 135); /* 5.43 */
-  --color-cat-6: oklch(0.52 0.15 8); /* 5.68 */
-
-  /* SEQUENTIAL — magnitude (M19 weak-area heatmap, M17 timeline density). One
-     hue, five steps, monotonic in lightness so it survives greyscale and a
-     projector. A heatmap built out of confirmed→reported→contested would
-     encode "weak areas" in the trust palette; this exists so nobody does. */
-  --color-heat-1: oklch(0.94 0.03 255);
-  --color-heat-2: oklch(0.86 0.1 255);
-  --color-heat-3: oklch(0.74 0.1 255);
-  --color-heat-4: oklch(0.62 0.1 255);
-  --color-heat-5: oklch(0.5 0.1 255);
-
-  /* TRANSIENT SESSION STATE — M06 / M11 / M14. What the system is doing right
-     now, which is categorically not what a fact's sourcing is. Deliberately
-     low-chroma: a live interview surface with a saturated status light in it
-     reads as an alarm, and the specs are explicit that a short processing
-     pause must change nothing on screen at all. */
-  --color-session-idle: oklch(0.6 0.02 264);
-  --color-session-listening: oklch(0.55 0.11 200);
-  --color-session-thinking: oklch(0.58 0.08 285);
-  --color-session-speaking: oklch(0.54 0.1 156);
-  --color-session-degraded: oklch(0.56 0.1 66);
-
-  /* EVALUATOR AGREEMENT — M13. "Evaluators disagree" is not "students
-     disagree", and reusing `contested` for both would make a rater-reliability
-     signal look like a contested company fact. Its own hue, on purpose. */
-  --color-agreement: oklch(0.5 0.11 210);
-  --color-agreement-soft: oklch(0.962 0.028 210);
-  --color-agreement-line: oklch(0.86 0.06 210);
-
-  /* ── extra sizes ───────────────────────────────────────────────────── */
-  --text-2xs: 0.6875rem;
-  --text-2xs--line-height: 1rem;
 }
 
 @layer base {
   /*
-    Light is the default and the fallback, and `prefers-color-scheme` is
-    honoured. Dark previously existed ONLY under `[data-theme="dark"]`, so a
-    student whose whole OS is dark got a full-brightness app until they found a
-    moon glyph in a sidebar that is hidden on their phone.
+    Dark mode is core's, and this is only where M15 differs from it.
 
-    The token block is written once and applied from two selectors:
-      1. `@media (prefers-color-scheme: dark)` guarded by `:not([data-theme="light"])`
-         — the OS preference wins unless the user has explicitly chosen light.
-      2. `[data-theme="dark"]` — an explicit choice wins over the OS.
+    Core 0.7.0 defines the whole dark token set under the same two selectors —
+    `@media (prefers-color-scheme: dark)` guarded by `:not([data-theme="light"])`
+    so the OS preference wins unless the user has explicitly chosen light, and
+    `[data-theme="dark"]` so an explicit choice beats the OS in both directions.
+    This stylesheet is imported after core's, so at equal specificity everything
+    below wins; everything not below is inherited.
+
+    What is left is the rail (M15's own chrome), the extra hairline weight, and
+    the extra shadow. The forty lines that used to be here re-stated core's
+    verification palette verbatim, which is a copy waiting to fall out of step.
 
     `index.html` stamps `data-theme` from localStorage in a blocking inline
     script BEFORE first paint. Applying it in a `useEffect`, as this used to,
@@ -314,13 +257,6 @@
     :root:not([data-theme="light"]) {
       color-scheme: dark;
 
-      --color-canvas: oklch(0.175 0.014 264);
-      --color-surface: oklch(0.215 0.015 264);
-      --color-surface-sunken: oklch(0.195 0.014 264);
-      --color-surface-raised: oklch(0.248 0.016 264);
-
-      --color-line: oklch(0.4 0.016 264); /* 1.90 : surface */
-      --color-line-strong: oklch(0.53 0.016 264); /* 3.32 : surface */
       --color-hairline: oklch(0.3 0.014 264); /* 1.28 : surface */
 
       --color-rail: oklch(0.155 0.014 264);
@@ -330,76 +266,9 @@
       --color-rail-ink-soft: oklch(0.74 0.012 264);
       --color-rail-ink-dim: oklch(0.58 0.012 264);
 
-      --color-ink: oklch(0.94 0.005 264);
-      --color-ink-soft: oklch(0.76 0.011 264);
-      --color-ink-faint: oklch(0.66 0.012 264); /* 5.63 : surface */
-
-      --color-brand: oklch(0.72 0.14 264); /* 7.55 as text on canvas */
-      --color-brand-hover: oklch(0.79 0.13 264);
-      --color-brand-soft: oklch(0.26 0.05 264);
-      --color-brand-line: oklch(0.38 0.07 264);
-      --color-on-brand: oklch(0.16 0.02 264); /* 7.83 on brand */
-      --color-scrim: oklch(0.06 0.008 264 / 0.72);
-
-      /* The verification palette keeps its MEANING and gains contrast. Colour
-         is never the only signal — every state also carries a text label — but
-         a green that reads as grey on a dark surface fails the students who
-         rely on the fast scan. */
-      --color-confirmed: oklch(0.76 0.15 156);
-      --color-confirmed-soft: oklch(0.26 0.05 156);
-      --color-confirmed-line: oklch(0.38 0.08 156);
-
-      --color-reported: oklch(0.79 0.14 76);
-      --color-reported-soft: oklch(0.27 0.05 76);
-      --color-reported-line: oklch(0.4 0.08 76);
-
-      --color-contested: oklch(0.74 0.16 25);
-      --color-contested-soft: oklch(0.27 0.06 25);
-      --color-contested-line: oklch(0.4 0.09 25);
-
-      --color-company: oklch(0.76 0.13 303);
-      --color-company-soft: oklch(0.26 0.05 303);
-      --color-company-line: oklch(0.39 0.07 303);
-
-      /* Mastery had NO dark values at all — three tokens used by `MasteryBar`,
-         the one component M04 is supposed to inherit. And `.mastery-hatch`
-         draws with `--color-line-strong`, so the texture that has to survive
-         greyscale needs a dark value too or the third state disappears. */
-      --color-mastery-weak: oklch(0.78 0.14 66);
-      --color-mastery-ok: oklch(0.72 0.13 156);
-      --color-mastery-strong: oklch(0.82 0.15 156);
-
-      --color-cat-1: oklch(0.76 0.147 258);
-      --color-cat-2: oklch(0.76 0.12 175);
-      --color-cat-3: oklch(0.76 0.147 32);
-      --color-cat-4: oklch(0.76 0.138 310);
-      --color-cat-5: oklch(0.76 0.12 135);
-      --color-cat-6: oklch(0.76 0.138 8);
-
-      /* Sequential inverts: on a dark canvas "more" is lighter, not darker. */
-      --color-heat-1: oklch(0.26 0.03 255);
-      --color-heat-2: oklch(0.38 0.08 255);
-      --color-heat-3: oklch(0.52 0.11 255);
-      --color-heat-4: oklch(0.65 0.13 255);
-      --color-heat-5: oklch(0.79 0.14 255);
-
-      --color-session-idle: oklch(0.68 0.02 264);
-      --color-session-listening: oklch(0.76 0.11 200);
-      --color-session-thinking: oklch(0.76 0.08 285);
-      --color-session-speaking: oklch(0.76 0.11 156);
-      --color-session-degraded: oklch(0.79 0.12 66);
-
-      --color-agreement: oklch(0.76 0.1 210);
-      --color-agreement-soft: oklch(0.26 0.045 210);
-      --color-agreement-line: oklch(0.38 0.065 210);
-
-      /* Dark surfaces separate by lightness, not by a dark shadow. The old
-         file kept a black `--shadow-raised` in dark mode, so the command
-         palette floated over a dark canvas with zero separation. */
-      --shadow-card: none;
+      /* Core sets `--shadow-card: none` and the dark `--shadow-raised`; this
+         one is M15's own extra weight and needs its own dark value. */
       --shadow-panel: none;
-      --shadow-raised:
-        0 0 0 1px oklch(1 0 0 / 0.06), 0 16px 40px -12px oklch(0 0 0 / 0.65);
     }
   }
 
@@ -409,14 +278,7 @@
   :root[data-theme="dark"] {
     color-scheme: dark;
 
-    --color-canvas: oklch(0.175 0.014 264);
-    --color-surface: oklch(0.215 0.015 264);
-    --color-surface-sunken: oklch(0.195 0.014 264);
-    --color-surface-raised: oklch(0.248 0.016 264);
-
-    --color-line: oklch(0.4 0.016 264);
-    --color-line-strong: oklch(0.53 0.016 264);
-    --color-hairline: oklch(0.3 0.014 264);
+    --color-hairline: oklch(0.3 0.014 264); /* 1.28 : surface */
 
     --color-rail: oklch(0.155 0.014 264);
     --color-rail-raised: oklch(0.2 0.015 264);
@@ -425,64 +287,9 @@
     --color-rail-ink-soft: oklch(0.74 0.012 264);
     --color-rail-ink-dim: oklch(0.58 0.012 264);
 
-    --color-ink: oklch(0.94 0.005 264);
-    --color-ink-soft: oklch(0.76 0.011 264);
-    --color-ink-faint: oklch(0.66 0.012 264);
-
-    --color-brand: oklch(0.72 0.14 264);
-    --color-brand-hover: oklch(0.79 0.13 264);
-    --color-brand-soft: oklch(0.26 0.05 264);
-    --color-brand-line: oklch(0.38 0.07 264);
-    --color-on-brand: oklch(0.16 0.02 264);
-    --color-scrim: oklch(0.06 0.008 264 / 0.72);
-
-    --color-confirmed: oklch(0.76 0.15 156);
-    --color-confirmed-soft: oklch(0.26 0.05 156);
-    --color-confirmed-line: oklch(0.38 0.08 156);
-
-    --color-reported: oklch(0.79 0.14 76);
-    --color-reported-soft: oklch(0.27 0.05 76);
-    --color-reported-line: oklch(0.4 0.08 76);
-
-    --color-contested: oklch(0.74 0.16 25);
-    --color-contested-soft: oklch(0.27 0.06 25);
-    --color-contested-line: oklch(0.4 0.09 25);
-
-    --color-company: oklch(0.76 0.13 303);
-    --color-company-soft: oklch(0.26 0.05 303);
-    --color-company-line: oklch(0.39 0.07 303);
-
-    --color-mastery-weak: oklch(0.78 0.14 66);
-    --color-mastery-ok: oklch(0.72 0.13 156);
-    --color-mastery-strong: oklch(0.82 0.15 156);
-
-    --color-cat-1: oklch(0.76 0.147 258);
-    --color-cat-2: oklch(0.76 0.12 175);
-    --color-cat-3: oklch(0.76 0.147 32);
-    --color-cat-4: oklch(0.76 0.138 310);
-    --color-cat-5: oklch(0.76 0.12 135);
-    --color-cat-6: oklch(0.76 0.138 8);
-
-    --color-heat-1: oklch(0.26 0.03 255);
-    --color-heat-2: oklch(0.38 0.08 255);
-    --color-heat-3: oklch(0.52 0.11 255);
-    --color-heat-4: oklch(0.65 0.13 255);
-    --color-heat-5: oklch(0.79 0.14 255);
-
-    --color-session-idle: oklch(0.68 0.02 264);
-    --color-session-listening: oklch(0.76 0.11 200);
-    --color-session-thinking: oklch(0.76 0.08 285);
-    --color-session-speaking: oklch(0.76 0.11 156);
-    --color-session-degraded: oklch(0.79 0.12 66);
-
-    --color-agreement: oklch(0.76 0.1 210);
-    --color-agreement-soft: oklch(0.26 0.045 210);
-    --color-agreement-line: oklch(0.38 0.065 210);
-
-    --shadow-card: none;
+    /* Core sets `--shadow-card: none` and the dark `--shadow-raised`; this
+       one is M15's own extra weight and needs its own dark value. */
     --shadow-panel: none;
-    --shadow-raised:
-      0 0 0 1px oklch(1 0 0 / 0.06), 0 16px 40px -12px oklch(0 0 0 / 0.65);
   }
 
   body {
@@ -502,20 +309,6 @@
   time,
   [data-numeric] {
     font-variant-numeric: tabular-nums;
-  }
-
-  /*
-    Stale content is dimmed, but never below readable contrast, and always
-    accompanied by a text age badge — dimming alone is not a message.
-
-    @ai/core sets this to 0.65, which dropped a stale claim's provenance to
-    2.20:1. Read that consequence in order: the staler a fact is, the harder it
-    became to read HOW stale it is. The design inverted its own priority at the
-    pixel level, in the module whose entire promise is that every fact shows
-    its date. 0.88 is still visibly recessive; the badge carries the message.
-  */
-  .is-stale {
-    opacity: 0.88;
   }
 
   /* A skip link, because the rail is the first thing in the DOM and a keyboard
