@@ -17,6 +17,7 @@ from ai_core.db import get_session
 from ai_core.dependencies import DependencyRegistry, DependencyStatus
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from pydantic import BaseModel
+from sqlalchemy import func
 from sqlmodel import Session, select
 
 from . import service
@@ -26,6 +27,7 @@ from .models import (
     Claim,
     ClaimReport,
     Company,
+    CompanyListItem,
     CompanyPage,
     DriveVariant,
     ExperienceSubmission,
@@ -77,20 +79,50 @@ class HelpfulVote(BaseModel):
     candidate_id: uuid.UUID
 
 
-@router.get("/companies", response_model=list[Company])
+@router.get("/companies", response_model=list[CompanyListItem])
 def search_companies(
     q: str = Query("", description="name or alias fragment"),
     session: Session = Depends(get_session),
-) -> list[Company]:
-    """Search with alias resolution."""
+) -> list[CompanyListItem]:
+    """Search with alias resolution, carrying each company's report count.
+
+    The count is additive and deliberate: the list screen's whole advantage is
+    that it can show how much evidence exists on a company BEFORE the student
+    opens it, and it could not, because this endpoint returned the bare table
+    row (§8, and the search page's own docblock).
+
+    Counted in one grouped query rather than per row — nineteen companies on the
+    seed database is nothing, but this endpoint is also what the command palette
+    calls on every keystroke.
+    """
     rows = list(session.exec(select(Company)))
-    if not q:
-        return rows
-    needle = q.strip().lower()
+    if q:
+        needle = q.strip().lower()
+        rows = [
+            c
+            for c in rows
+            if needle in c.canonical_name.lower() or any(needle in a.lower() for a in c.aliases)
+        ]
+
+    counts = dict(
+        session.exec(
+            select(ExperienceSubmission.company_id, func.count())
+            .where(ExperienceSubmission.deleted_at.is_(None))
+            .group_by(ExperienceSubmission.company_id)
+        ).all()
+    )
+
     return [
-        c
+        CompanyListItem(
+            id=c.id,
+            canonical_name=c.canonical_name,
+            aliases=c.aliases,
+            sector=c.sector,
+            size_band=c.size_band,
+            hq=c.hq,
+            report_count=counts.get(c.id, 0),
+        )
         for c in rows
-        if needle in c.canonical_name.lower() or any(needle in a.lower() for a in c.aliases)
     ]
 
 

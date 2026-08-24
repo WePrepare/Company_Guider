@@ -122,6 +122,34 @@ class Company(SQLModel, table=True):
     hq: str = ""
 
 
+class CompanyListItem(BaseModel):
+    """A row in the company list, with the evidence volume behind it.
+
+    Every field of `Company` plus `report_count`, and the count is the reason
+    this model exists. The list endpoint returned the bare table row, so the
+    search screen could not tell a company with eleven post-drive reports from
+    one the placement cell added yesterday with none — and a student who taps a
+    company with no reports, reads an empty page and leaves has learnt that the
+    product is thin. The one thing this module knows that nothing else does is
+    how much evidence it holds on each company BEFORE you click; not sending it
+    made the list page's stated reason for existing unimplementable.
+
+    A response model rather than a column on `Company`: the count is derived
+    from `m15_experience_submission` and storing it would be a denormalisation
+    that goes stale on every soft delete (EC-15.13).
+    """
+
+    id: uuid.UUID
+    canonical_name: str
+    aliases: list[str] = PydanticField(default_factory=list)
+    sector: str = ""
+    size_band: str = ""
+    hq: str = ""
+    #: Live submissions only — soft-deleted ones are excluded, exactly as in
+    #: `assemble_page`, so the list and the page can never disagree.
+    report_count: int = 0
+
+
 class OfficialSources(SQLModel, table=True):
     """HAND-CURATED, one-time, ~5 min per company.
 
