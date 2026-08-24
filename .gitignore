@@ -54,7 +54,14 @@ AI_Interviewer_Master_Plan.md
 Module_Overview.md
 generate_pdf.py
 diagrams/
-fonts/
+# Anchored to the repo root on purpose. `fonts/` with no leading slash matches
+# at ANY depth, so it also swallowed Frontend/frontend_M15_Company_Guider/
+# public/fonts/ — the self-hosted Inter and JetBrains Mono the UI now depends
+# on. They would never have been committed, the deployed app would 404 on both
+# faces, and it would fall back to Segoe UI and Courier New with nothing in the
+# build output to say why. This rule is for the DejaVu TTFs that generate_pdf.py
+# uses, and only those.
+/fonts/
 sys_design/
 Literature Review/
 submission*/

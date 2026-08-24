@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" role="img" aria-label="AI Interviewer">
+  <!--
+    The mark: a fact, and the source underneath it.
+
+    Two stacked bars are a claim; the short bar and the dot below are the
+    citation it rests on. It has to read at 16px in a browser tab, so there is
+    no lettering in it and nothing thinner than 3px.
+  -->
+  <rect width="32" height="32" rx="8" fill="#2751b8" />
+  <g fill="#ffffff">
+    <rect x="8" y="9" width="16" height="3" rx="1.5" />
+    <rect x="8" y="15" width="11" height="3" rx="1.5" />
+    <rect x="13" y="21" width="11" height="2.5" rx="1.25" opacity="0.62" />
+    <circle cx="9.25" cy="22.25" r="1.75" opacity="0.62" />
+  </g>
+</svg>

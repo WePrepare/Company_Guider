@@ -32,28 +32,99 @@
 
   So: an editorial headline scale, dense type, tabular figures everywhere a
   number appears, monospace for anything with provenance attached (dates,
-  counts, sources), hairline rules instead of drop shadows, and colour reserved
-  almost entirely for verification state. Generous space between SECTIONS,
-  tight space within them — the opposite of the evenly-padded card grid that
-  every generated UI converges on.
+  counts, sources), hairline rules instead of heavy shadows, and colour
+  reserved almost entirely for verification state. Generous space between
+  SECTIONS, tight space within them — the opposite of the evenly-padded card
+  grid that every generated UI converges on.
+
+  ── Every ratio in this file is measured ────────────────────────────────────
+  A previous version of this design was argued rather than checked, and the
+  arithmetic disagreed with the prose: hairlines at 1.20:1 (invisible, so the
+  page read as unstyled rather than restrained), `.provenance` at 3.75:1 (the
+  module's central promise, below AA), a dark primary button at 2.51:1, and a
+  type system naming a font that was never loaded — so `.provenance`, the class
+  this file calls "the whole visual thesis", rendered in Courier New on a stock
+  Windows laptop.
+
+  Every colour below now carries its WCAG 2.1 ratio in a comment, computed
+  oklch → sRGB → relative luminance against the surface it actually sits on.
+  If you change a value, recompute the comment. A ratio in a comment that is
+  no longer true is worse than no comment.
 */
+
+/* ────────────────────────────────────────────────────────────────────────────
+   Type — self-hosted, because a font stack is not a font.
+
+   The display scale is tuned for Inter's large x-height and tight sidebearings
+   (`letter-spacing: -0.03em` at 44px). Applied to Segoe UI — what "Inter var,
+   Inter, ui-sans-serif" actually resolved to on the dev machine and on most
+   students' laptops — the letters touch. Same page, three different products
+   on three devices, none of them the one that was designed.
+
+   Two variable woff2 files, latin subset, 88 KB total, preloaded in
+   `index.html`. OFL licences sit beside them in `public/fonts/`.
+   ──────────────────────────────────────────────────────────────────────────── */
+
+@font-face {
+  font-family: "InterVariable";
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url("/fonts/inter-latin-var.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA,
+    U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193,
+    U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@font-face {
+  font-family: "JetBrains Mono Variable";
+  font-style: normal;
+  font-weight: 100 800;
+  font-display: swap;
+  src: url("/fonts/jetbrains-mono-latin-var.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA,
+    U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193,
+    U+2212, U+2215, U+FEFF, U+FFFD;
+}
 
 @theme {
   /* ── type ──────────────────────────────────────────────────────────────
-     A real modular scale. The display size exists because the company name is
-     the single most important thing on the page and should read like a
-     headline, not like a slightly bigger card title. */
-  --text-display: 2.75rem;
-  --text-display--line-height: 1.05;
-  --text-display--letter-spacing: -0.03em;
+     The loaded faces lead the stack; the system fallbacks stay so a failed
+     font request degrades instead of breaking. */
+  --font-sans:
+    "InterVariable", "Inter var", "Inter", ui-sans-serif, system-ui, "Segoe UI",
+    Roboto, sans-serif;
+  --font-mono:
+    "JetBrains Mono Variable", ui-monospace, "Cascadia Code", "SFMono-Regular",
+    Menlo, monospace;
 
-  --text-title: 1.75rem;
-  --text-title--line-height: 1.15;
-  --text-title--letter-spacing: -0.022em;
+  /* A real modular scale. The display size exists because the company name is
+     the single most important thing on the page and should read like a
+     headline, not like a slightly bigger card title.
+
+     `clamp()` rather than a fixed rem: at 2.75rem a long name — "Tata
+     Consultancy Services" — wrapped to three 44px lines on a 375px phone and
+     ate the whole first screen before the search box appeared. The scale now
+     starts at 30px on a narrow phone and reaches the designed 44px at ~900px,
+     which is where the tracking was calibrated to look right anyway. */
+  --text-display: clamp(1.875rem, 1.05rem + 3.6vw, 2.75rem);
+  --text-display--line-height: 1.07;
+  --text-display--letter-spacing: -0.028em;
+
+  --text-title: clamp(1.5rem, 1.16rem + 1.1vw, 1.75rem);
+  --text-title--line-height: 1.16;
+  --text-title--letter-spacing: -0.02em;
 
   --text-section: 1.0625rem;
   --text-section--line-height: 1.35;
   --text-section--letter-spacing: -0.012em;
+
+  /* The reading size, for the text that IS the product: a student's verbatim
+     narrative, a live transcript, a report headline. It was 14px — set two
+     steps SMALLER than the surrounding UI chrome, so the most valuable content
+     on the page was the least readable thing on it. */
+  --text-read: 1rem;
+  --text-read--line-height: 1.65;
 
   /* ── surface ───────────────────────────────────────────────────────────
      Warmer and lower-contrast than the core defaults. A page of citations is
@@ -61,28 +132,90 @@
   --color-canvas: oklch(0.982 0.003 264);
   --color-surface: oklch(1 0 0);
   --color-surface-sunken: oklch(0.968 0.004 264);
-  --color-line: oklch(0.922 0.005 264);
-  --color-line-strong: oklch(0.862 0.008 264);
+
+  /* Things that genuinely float: popovers, the command palette, the source
+     list. `bg-surface-raised` was used in four places in @ai/core and defined
+     in none — and in Tailwind v4 a utility with no matching token is simply
+     never generated, so the source popover, the contested-fact cards and every
+     field on the submission form rendered with NO BACKGROUND, over whatever
+     text happened to be behind them. Defining it here fixes all four without a
+     core release. */
+  --color-surface-raised: oklch(1 0 0);
+
+  /* ── edges ─────────────────────────────────────────────────────────────
+     Three weights, because one token cannot do three jobs, and trying to make
+     it do them is how "hairlines, not shadows" delivered a page with no edges
+     at all (`line` was 1.20:1 against canvas — arithmetically invisible).
+
+       line         panel edges, section underlines — must be SEEN     1.87:1
+       line-strong  input and button boundaries — WCAG 1.4.11 needs 3  3.36:1
+       hairline     row dividers inside a panel — must stay quiet      1.35:1
+
+     Note what did NOT happen: `line` was not pushed to 3:1. A 3:1 border on
+     white is a heavy grey box, which is the 2011 look the restraint was
+     avoiding in the first place. Visible edges come from `line` at ~1.9 plus a
+     4%-opacity `--shadow-card`; the 3:1 requirement lands on `line-strong`,
+     where the spec actually puts it — interactive boundaries. */
+  --color-line: oklch(0.8 0.008 264); /* 1.87 : surface · 1.77 : canvas */
+  --color-line-strong: oklch(0.64 0.01 264); /* 3.36 : surface · 3.19 : canvas */
+  --color-hairline: oklch(0.905 0.006 264); /* 1.35 : surface */
 
   /* The sidebar. Dark on purpose: it pins the chrome to one edge and lets the
-     reading column be the only bright thing on screen. */
-  --color-rail: oklch(0.235 0.017 264);
-  --color-rail-line: oklch(0.31 0.018 264);
-  --color-rail-ink: oklch(0.9 0.006 264);
-  --color-rail-ink-soft: oklch(0.68 0.012 264);
+     reading column be the only bright thing on screen.
 
-  --color-ink: oklch(0.19 0.018 264);
-  --color-ink-soft: oklch(0.45 0.016 264);
-  --color-ink-faint: oklch(0.6 0.013 264);
+     Lifted from L 0.235 to 0.28 and given a little more chroma. At near-black
+     and 240px wide it dominated a 1366px laptop — the modal student display —
+     and the strongest visual association available for "near-black 240px
+     sidebar" is a 2013 admin template. Same idea, warmer, less shouting. */
+  --color-rail: oklch(0.28 0.022 264);
+  --color-rail-raised: oklch(0.325 0.024 264);
+  --color-rail-line: oklch(0.38 0.02 264);
+  --color-rail-ink: oklch(0.955 0.006 264); /* 12.81 : rail */
+  --color-rail-ink-soft: oklch(0.78 0.014 264); /* 7.29 : rail */
+  /* Dimmed sections are the ones that TEACH ("needs three reports"). They were
+     at 2.45:1 — unreadable teaching is not teaching. */
+  --color-rail-ink-dim: oklch(0.62 0.014 264); /* 4.01 : rail */
 
-  --color-brand: oklch(0.47 0.17 264);
+  /* ── ink ───────────────────────────────────────────────────────────────
+     Three levels, all of them above AA on all three surfaces. `ink-faint` was
+     the problem: it carries `.provenance` and `.rule-label` — every date,
+     every source count, every corroboration number, the module's entire thesis
+     — at 3.75:1. It is now 5.01:1 and `.provenance` is 12px rather than 11. */
+  --color-ink: oklch(0.19 0.018 264); /* 16.9 : canvas */
+  --color-ink-soft: oklch(0.44 0.016 264); /* 7.38 : canvas · 7.08 : sunken */
+  --color-ink-faint: oklch(0.53 0.014 264); /* 5.01 : canvas · 4.81 : sunken */
+
+  /* ── brand ─────────────────────────────────────────────────────────────
+     `--color-on-brand` is the fix for the worst measured failure in the app.
+     Dark mode lightens `brand` from L 0.47 to 0.72 — correct for a LINK on a
+     dark canvas, and fatal for a button, because every primary CTA hardcoded
+     `text-white`: white on #77a2fc is 2.51:1. That is "Submit", "Practise this
+     format", "Send to a reviewer" — every call to action in the module,
+     illegible, in the theme a student uses at 11 p.m.
+
+     Now the label travels with the fill. Light: white on a dark blue. Dark:
+     near-black ink on a light blue, which is what dark-mode buttons look like
+     in every product that has thought about it. */
+  --color-brand: oklch(0.47 0.17 264); /* on-brand 7.08 · as text 6.72 */
   --color-brand-hover: oklch(0.41 0.175 264);
   --color-brand-soft: oklch(0.962 0.024 264);
   --color-brand-line: oklch(0.86 0.055 264);
+  --color-on-brand: oklch(1 0 0);
+
+  /* The modal scrim. A token rather than `bg-ink/45`, because `ink` inverts:
+     in dark mode `bg-ink/45` is a near-WHITE veil over a dark page. Alpha is
+     baked into the token so the utility stays `bg-scrim` in both themes and
+     no component has to know which one is active. */
+  --color-scrim: oklch(0.19 0.018 264 / 0.45);
 
   /* ── depth ─────────────────────────────────────────────────────────────
-     Hairlines, not shadows. One shadow, for things that genuinely float. */
-  --shadow-card: none;
+     Hairlines first, but not hairlines only. `--shadow-card: none` plus an
+     invisible border is why the page read as unstyled. 4% at 1px is not a
+     drop shadow, it is the thing that stops a white panel from dissolving into
+     a near-white canvas. */
+  --shadow-card: 0 1px 2px oklch(0.19 0.018 264 / 0.04);
+  --shadow-panel:
+    0 1px 2px oklch(0.19 0.018 264 / 0.05), 0 1px 1px oklch(0.19 0.018 264 / 0.03);
   --shadow-raised:
     0 1px 2px oklch(0.19 0.018 264 / 0.06), 0 12px 32px -12px oklch(0.19 0.018 264 / 0.18);
 
@@ -92,39 +225,217 @@
      One duration, one curve. Everything already respects
      prefers-reduced-motion via @ai/core's base layer. */
   --ease-out-soft: cubic-bezier(0.22, 0.61, 0.36, 1);
+
+  /* ── mastery states (M04) · dark values live below ──────────────────── */
+  --color-mastery-weak: oklch(0.62 0.15 66);
+  --color-mastery-ok: oklch(0.58 0.13 156);
+  --color-mastery-strong: oklch(0.48 0.132 156);
+
+  /* ────────────────────────────────────────────────────────────────────────
+     Palettes the other eighteen modules need, and none of them had.
+
+     Ten §8 specifications reach for a colour that does not exist, and the
+     nearest thing to hand is always the verification palette. That is the
+     single most damaging thing that can happen to this design system: if a
+     failing unit test, a rejected candidate, a weak topic and a red-dot
+     recording indicator all render in `contested` red, then `contested` stops
+     meaning "reports disagree" and the platform's one real UI contract is
+     gone. Colour drift is not a style problem, it is a trust problem.
+
+     So the families are declared here, before the modules that need them get
+     built, with an explicit rule each.
+     ──────────────────────────────────────────────────────────────────────── */
+
+  /* CATEGORICAL — identity, never quality (M08 node kinds, M14 participant
+     rings, M03 contributor series). Six hues, ordered by how far apart they
+     are for the commonest colour-vision deficiencies, each ≥4.6:1 on canvas so
+     it can carry a label as well as a fill. Never use these for a state. */
+  --color-cat-1: oklch(0.52 0.16 258); /* 5.32 : canvas */
+  --color-cat-2: oklch(0.52 0.13 175); /* 4.67 */
+  --color-cat-3: oklch(0.52 0.16 32); /* 5.66 */
+  --color-cat-4: oklch(0.5 0.15 310); /* 6.14 */
+  --color-cat-5: oklch(0.5 0.13 135); /* 5.43 */
+  --color-cat-6: oklch(0.52 0.15 8); /* 5.68 */
+
+  /* SEQUENTIAL — magnitude (M19 weak-area heatmap, M17 timeline density). One
+     hue, five steps, monotonic in lightness so it survives greyscale and a
+     projector. A heatmap built out of confirmed→reported→contested would
+     encode "weak areas" in the trust palette; this exists so nobody does. */
+  --color-heat-1: oklch(0.94 0.03 255);
+  --color-heat-2: oklch(0.86 0.1 255);
+  --color-heat-3: oklch(0.74 0.1 255);
+  --color-heat-4: oklch(0.62 0.1 255);
+  --color-heat-5: oklch(0.5 0.1 255);
+
+  /* TRANSIENT SESSION STATE — M06 / M11 / M14. What the system is doing right
+     now, which is categorically not what a fact's sourcing is. Deliberately
+     low-chroma: a live interview surface with a saturated status light in it
+     reads as an alarm, and the specs are explicit that a short processing
+     pause must change nothing on screen at all. */
+  --color-session-idle: oklch(0.6 0.02 264);
+  --color-session-listening: oklch(0.55 0.11 200);
+  --color-session-thinking: oklch(0.58 0.08 285);
+  --color-session-speaking: oklch(0.54 0.1 156);
+  --color-session-degraded: oklch(0.56 0.1 66);
+
+  /* EVALUATOR AGREEMENT — M13. "Evaluators disagree" is not "students
+     disagree", and reusing `contested` for both would make a rater-reliability
+     signal look like a contested company fact. Its own hue, on purpose. */
+  --color-agreement: oklch(0.5 0.11 210);
+  --color-agreement-soft: oklch(0.962 0.028 210);
+  --color-agreement-line: oklch(0.86 0.06 210);
+
+  /* ── extra sizes ───────────────────────────────────────────────────── */
+  --text-2xs: 0.6875rem;
+  --text-2xs--line-height: 1rem;
 }
 
 @layer base {
+  /*
+    Light is the default and the fallback, and `prefers-color-scheme` is
+    honoured. Dark previously existed ONLY under `[data-theme="dark"]`, so a
+    student whose whole OS is dark got a full-brightness app until they found a
+    moon glyph in a sidebar that is hidden on their phone.
+
+    The token block is written once and applied from two selectors:
+      1. `@media (prefers-color-scheme: dark)` guarded by `:not([data-theme="light"])`
+         — the OS preference wins unless the user has explicitly chosen light.
+      2. `[data-theme="dark"]` — an explicit choice wins over the OS.
+
+    `index.html` stamps `data-theme` from localStorage in a blocking inline
+    script BEFORE first paint. Applying it in a `useEffect`, as this used to,
+    means the effect runs after paint and every single load flashes white.
+  */
   :root {
     color-scheme: light;
   }
 
-  /* Dark mode. Tokens are redefined; nothing else in the app knows. */
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      color-scheme: dark;
+
+      --color-canvas: oklch(0.175 0.014 264);
+      --color-surface: oklch(0.215 0.015 264);
+      --color-surface-sunken: oklch(0.195 0.014 264);
+      --color-surface-raised: oklch(0.248 0.016 264);
+
+      --color-line: oklch(0.4 0.016 264); /* 1.90 : surface */
+      --color-line-strong: oklch(0.53 0.016 264); /* 3.32 : surface */
+      --color-hairline: oklch(0.3 0.014 264); /* 1.28 : surface */
+
+      --color-rail: oklch(0.155 0.014 264);
+      --color-rail-raised: oklch(0.2 0.015 264);
+      --color-rail-line: oklch(0.28 0.015 264);
+      --color-rail-ink: oklch(0.94 0.005 264);
+      --color-rail-ink-soft: oklch(0.74 0.012 264);
+      --color-rail-ink-dim: oklch(0.58 0.012 264);
+
+      --color-ink: oklch(0.94 0.005 264);
+      --color-ink-soft: oklch(0.76 0.011 264);
+      --color-ink-faint: oklch(0.66 0.012 264); /* 5.63 : surface */
+
+      --color-brand: oklch(0.72 0.14 264); /* 7.55 as text on canvas */
+      --color-brand-hover: oklch(0.79 0.13 264);
+      --color-brand-soft: oklch(0.26 0.05 264);
+      --color-brand-line: oklch(0.38 0.07 264);
+      --color-on-brand: oklch(0.16 0.02 264); /* 7.83 on brand */
+      --color-scrim: oklch(0.06 0.008 264 / 0.72);
+
+      /* The verification palette keeps its MEANING and gains contrast. Colour
+         is never the only signal — every state also carries a text label — but
+         a green that reads as grey on a dark surface fails the students who
+         rely on the fast scan. */
+      --color-confirmed: oklch(0.76 0.15 156);
+      --color-confirmed-soft: oklch(0.26 0.05 156);
+      --color-confirmed-line: oklch(0.38 0.08 156);
+
+      --color-reported: oklch(0.79 0.14 76);
+      --color-reported-soft: oklch(0.27 0.05 76);
+      --color-reported-line: oklch(0.4 0.08 76);
+
+      --color-contested: oklch(0.74 0.16 25);
+      --color-contested-soft: oklch(0.27 0.06 25);
+      --color-contested-line: oklch(0.4 0.09 25);
+
+      --color-company: oklch(0.76 0.13 303);
+      --color-company-soft: oklch(0.26 0.05 303);
+      --color-company-line: oklch(0.39 0.07 303);
+
+      /* Mastery had NO dark values at all — three tokens used by `MasteryBar`,
+         the one component M04 is supposed to inherit. And `.mastery-hatch`
+         draws with `--color-line-strong`, so the texture that has to survive
+         greyscale needs a dark value too or the third state disappears. */
+      --color-mastery-weak: oklch(0.78 0.14 66);
+      --color-mastery-ok: oklch(0.72 0.13 156);
+      --color-mastery-strong: oklch(0.82 0.15 156);
+
+      --color-cat-1: oklch(0.76 0.147 258);
+      --color-cat-2: oklch(0.76 0.12 175);
+      --color-cat-3: oklch(0.76 0.147 32);
+      --color-cat-4: oklch(0.76 0.138 310);
+      --color-cat-5: oklch(0.76 0.12 135);
+      --color-cat-6: oklch(0.76 0.138 8);
+
+      /* Sequential inverts: on a dark canvas "more" is lighter, not darker. */
+      --color-heat-1: oklch(0.26 0.03 255);
+      --color-heat-2: oklch(0.38 0.08 255);
+      --color-heat-3: oklch(0.52 0.11 255);
+      --color-heat-4: oklch(0.65 0.13 255);
+      --color-heat-5: oklch(0.79 0.14 255);
+
+      --color-session-idle: oklch(0.68 0.02 264);
+      --color-session-listening: oklch(0.76 0.11 200);
+      --color-session-thinking: oklch(0.76 0.08 285);
+      --color-session-speaking: oklch(0.76 0.11 156);
+      --color-session-degraded: oklch(0.79 0.12 66);
+
+      --color-agreement: oklch(0.76 0.1 210);
+      --color-agreement-soft: oklch(0.26 0.045 210);
+      --color-agreement-line: oklch(0.38 0.065 210);
+
+      /* Dark surfaces separate by lightness, not by a dark shadow. The old
+         file kept a black `--shadow-raised` in dark mode, so the command
+         palette floated over a dark canvas with zero separation. */
+      --shadow-card: none;
+      --shadow-panel: none;
+      --shadow-raised:
+        0 0 0 1px oklch(1 0 0 / 0.06), 0 16px 40px -12px oklch(0 0 0 / 0.65);
+    }
+  }
+
+  /* An explicit choice beats the OS preference, in both directions. Duplicated
+     rather than factored into a shared class because the media query cannot be
+     nested around an attribute selector and still lose to it. */
   :root[data-theme="dark"] {
     color-scheme: dark;
 
     --color-canvas: oklch(0.175 0.014 264);
     --color-surface: oklch(0.215 0.015 264);
     --color-surface-sunken: oklch(0.195 0.014 264);
-    --color-line: oklch(0.3 0.014 264);
-    --color-line-strong: oklch(0.4 0.016 264);
+    --color-surface-raised: oklch(0.248 0.016 264);
 
-    --color-rail: oklch(0.14 0.012 264);
-    --color-rail-line: oklch(0.26 0.014 264);
+    --color-line: oklch(0.4 0.016 264);
+    --color-line-strong: oklch(0.53 0.016 264);
+    --color-hairline: oklch(0.3 0.014 264);
+
+    --color-rail: oklch(0.155 0.014 264);
+    --color-rail-raised: oklch(0.2 0.015 264);
+    --color-rail-line: oklch(0.28 0.015 264);
+    --color-rail-ink: oklch(0.94 0.005 264);
+    --color-rail-ink-soft: oklch(0.74 0.012 264);
+    --color-rail-ink-dim: oklch(0.58 0.012 264);
 
     --color-ink: oklch(0.94 0.005 264);
-    --color-ink-soft: oklch(0.74 0.011 264);
-    --color-ink-faint: oklch(0.6 0.012 264);
+    --color-ink-soft: oklch(0.76 0.011 264);
+    --color-ink-faint: oklch(0.66 0.012 264);
 
     --color-brand: oklch(0.72 0.14 264);
     --color-brand-hover: oklch(0.79 0.13 264);
     --color-brand-soft: oklch(0.26 0.05 264);
     --color-brand-line: oklch(0.38 0.07 264);
+    --color-on-brand: oklch(0.16 0.02 264);
+    --color-scrim: oklch(0.06 0.008 264 / 0.72);
 
-    /* The verification palette keeps its MEANING and gains contrast. Colour is
-       never the only signal - every state also carries a text label - but a
-       green that reads as grey on a dark surface fails the students who rely
-       on the fast scan. */
     --color-confirmed: oklch(0.76 0.15 156);
     --color-confirmed-soft: oklch(0.26 0.05 156);
     --color-confirmed-line: oklch(0.38 0.08 156);
@@ -140,12 +451,48 @@
     --color-company: oklch(0.76 0.13 303);
     --color-company-soft: oklch(0.26 0.05 303);
     --color-company-line: oklch(0.39 0.07 303);
+
+    --color-mastery-weak: oklch(0.78 0.14 66);
+    --color-mastery-ok: oklch(0.72 0.13 156);
+    --color-mastery-strong: oklch(0.82 0.15 156);
+
+    --color-cat-1: oklch(0.76 0.147 258);
+    --color-cat-2: oklch(0.76 0.12 175);
+    --color-cat-3: oklch(0.76 0.147 32);
+    --color-cat-4: oklch(0.76 0.138 310);
+    --color-cat-5: oklch(0.76 0.12 135);
+    --color-cat-6: oklch(0.76 0.138 8);
+
+    --color-heat-1: oklch(0.26 0.03 255);
+    --color-heat-2: oklch(0.38 0.08 255);
+    --color-heat-3: oklch(0.52 0.11 255);
+    --color-heat-4: oklch(0.65 0.13 255);
+    --color-heat-5: oklch(0.79 0.14 255);
+
+    --color-session-idle: oklch(0.68 0.02 264);
+    --color-session-listening: oklch(0.76 0.11 200);
+    --color-session-thinking: oklch(0.76 0.08 285);
+    --color-session-speaking: oklch(0.76 0.11 156);
+    --color-session-degraded: oklch(0.79 0.12 66);
+
+    --color-agreement: oklch(0.76 0.1 210);
+    --color-agreement-soft: oklch(0.26 0.045 210);
+    --color-agreement-line: oklch(0.38 0.065 210);
+
+    --shadow-card: none;
+    --shadow-panel: none;
+    --shadow-raised:
+      0 0 0 1px oklch(1 0 0 / 0.06), 0 16px 40px -12px oklch(0 0 0 / 0.65);
   }
 
   body {
     background: var(--color-canvas);
     color: var(--color-ink);
     font-size: 0.9375rem;
+    /* Inter's optical sizing and its contextual alternates — the `l`/`1`
+       disambiguation the face ships — are off by default. */
+    font-optical-sizing: auto;
+    font-feature-settings: "cv05" 1, "cv11" 1, "ss03" 1;
   }
 
   /* Every figure on this page is compared against another figure: report
@@ -156,18 +503,58 @@
   [data-numeric] {
     font-variant-numeric: tabular-nums;
   }
+
+  /*
+    Stale content is dimmed, but never below readable contrast, and always
+    accompanied by a text age badge — dimming alone is not a message.
+
+    @ai/core sets this to 0.65, which dropped a stale claim's provenance to
+    2.20:1. Read that consequence in order: the staler a fact is, the harder it
+    became to read HOW stale it is. The design inverted its own priority at the
+    pixel level, in the module whose entire promise is that every fact shows
+    its date. 0.88 is still visibly recessive; the badge carries the message.
+  */
+  .is-stale {
+    opacity: 0.88;
+  }
+
+  /* A skip link, because the rail is the first thing in the DOM and a keyboard
+     user should not tab through nine section links to reach the page. */
+  .skip-link {
+    position: fixed;
+    top: 0.5rem;
+    left: 0.5rem;
+    z-index: 100;
+    padding: 0.5rem 0.875rem;
+    border-radius: 0.5rem;
+    background: var(--color-brand);
+    color: var(--color-on-brand);
+    font-size: 0.875rem;
+    font-weight: 500;
+    transform: translateY(-200%);
+  }
+
+  .skip-link:focus {
+    transform: translateY(0);
+  }
 }
 
 @layer components {
   /*
     The provenance mark. Dates, counts and sources are set in mono at a small
     size wherever they appear, so "where did this come from" is recognisable by
-    SHAPE before it is read. That is the whole visual thesis of the module.
+    SHAPE before it is read. That is the whole visual thesis of the module —
+    which is why it now renders in an actual monospace face at an actual
+    readable contrast, rather than in Courier New at 3.75:1.
+
+    12px rather than 11: at 11px this is the smallest text in the product and it
+    carries the most important claim in it.
   */
   .provenance {
     font-family: var(--font-mono);
-    font-size: 0.6875rem;
-    letter-spacing: -0.01em;
+    font-size: 0.75rem;
+    line-height: 1.45;
+    letter-spacing: -0.005em;
     color: var(--color-ink-faint);
     font-variant-numeric: tabular-nums;
   }
@@ -180,11 +567,20 @@
     color: var(--color-ink-faint);
   }
 
-  /* Panels are defined by a hairline and a radius, never by a shadow. */
+  /* Panels are defined by a hairline and a radius, and lifted by 4% of a
+     shadow so they do not dissolve into the canvas. */
   .panel {
     background: var(--color-surface);
     border: 1px solid var(--color-line);
     border-radius: var(--radius-panel);
+    box-shadow: var(--shadow-panel);
+  }
+
+  /* A reading measure. Prose past ~68 characters loses the line — and the two
+     things this platform asks people to actually READ are a student's verbatim
+     narrative and a generated talking point. */
+  .measure {
+    max-width: 68ch;
   }
 
   .skeleton {
@@ -205,6 +601,71 @@
     }
     100% {
       background-position: 0 50%;
+    }
+  }
+
+  /* Route transitions. 140ms and 4px — enough to say "this is a new page",
+     short enough that a student clicking through six sections never waits for
+     it. Suppressed wholesale by core's prefers-reduced-motion block. */
+  @keyframes rise-in {
+    from {
+      opacity: 0;
+      transform: translateY(4px);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+
+  .rise-in {
+    animation: rise-in 0.14s var(--ease-out-soft) both;
+  }
+
+  @keyframes sheet-in {
+    from {
+      opacity: 0;
+      transform: translateY(-8px) scale(0.99);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+
+  .sheet-in {
+    animation: sheet-in 0.16s var(--ease-out-soft) both;
+  }
+}
+
+@layer utilities {
+  /*
+    A 44px minimum touch target, from WCAG 2.5.5 and from the fact that this is
+    a placement-prep tool for students whose only device is a phone. It is a
+    utility rather than a rule baked into the button so that a genuinely
+    inline control — a dotted-underline link inside a sentence — is not forced
+    to be 44px tall and break the paragraph it sits in.
+
+    Applied via a pseudo-element so a 28px chip can keep its 28px look and
+    still be a 44px target.
+  */
+  .tap-target {
+    position: relative;
+  }
+
+  .tap-target::after {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: max(100%, 44px);
+    height: max(100%, 44px);
+    transform: translate(-50%, -50%);
+  }
+
+  @media (min-width: 768px) {
+    .tap-target::after {
+      display: none;
     }
   }
 }

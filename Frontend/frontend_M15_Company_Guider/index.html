@@ -3,7 +3,75 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>M15 — Company Guider</title>
+
+    <!--
+      The tab title is what a student sees in a row of fourteen open tabs, and
+      "M15 — Company Guider" is a module code from an internal plan document. It
+      means nothing to the person using the product. The module code still
+      exists, at the bottom of the rail, where it is useful for orientation
+      while building and invisible otherwise.
+    -->
+    <title>AI Interviewer — what this company actually asks</title>
+    <meta
+      name="description"
+      content="Round structure, real interview questions and cutoffs for companies that visit your campus — assembled from your seniors' post-drive reports, with every fact showing its source and its date."
+    />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" content="#f7f8fb" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#181b22" media="(prefers-color-scheme: dark)" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="apple-touch-icon" href="/favicon.svg" />
+
+    <!--
+      Preload, not just @font-face.
+
+      The two faces carry the display headline and every provenance mark on the
+      page, so they are on the critical path: discovered late they arrive after
+      first paint and the whole page reflows. `crossorigin` is required even for
+      same-origin font preloads — without it the browser fetches the file twice
+      and the preload buys nothing.
+    -->
+    <link
+      rel="preload"
+      href="/fonts/inter-latin-var.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
+    <link
+      rel="preload"
+      href="/fonts/jetbrains-mono-latin-var.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
+
+    <!--
+      Theme, before first paint.
+
+      This has to be a blocking inline script in <head>. The previous version
+      read localStorage in a `useState` initialiser but applied the attribute in
+      a `useEffect` — which runs AFTER the first paint, so every single load
+      flashed a full-brightness white page at a dark-mode user before settling.
+
+      Three lines, no dependencies, and deliberately wrapped: localStorage
+      throws in a private window with site data blocked, and a theme preference
+      is not worth a blank page.
+    -->
+    <script>
+      (function () {
+        try {
+          var saved = localStorage.getItem("m15.theme");
+          if (saved === "dark" || saved === "light") {
+            document.documentElement.dataset.theme = saved;
+          }
+          // No saved choice: the stylesheet's prefers-color-scheme block
+          // handles it, so nothing is stamped and the OS wins.
+        } catch (e) {
+          /* private mode, or site data blocked — light is a fine default */
+        }
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>
