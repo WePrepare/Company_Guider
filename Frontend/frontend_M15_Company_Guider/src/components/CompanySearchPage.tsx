@@ -7,31 +7,30 @@
  * holds on each company *before* you click. A student who taps a company with
  * no reports and finds an empty page learns the product is thin. Showing the
  * report count in the list means they never make that trip.
+ *
+ * That was the docblock, and the report count was not rendered in the row — the
+ * page's stated reason for existing was not implemented, because the list
+ * endpoint did not send the number. It sends it now (`CompanyListItem`), and
+ * the row carries it as evidence rather than as decoration: "11 reports" for a
+ * company that has them, and "nobody has reported this drive yet" for one that
+ * does not, which is the more useful of the two messages.
  */
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 
-import { ErrorNote } from "@ai/core";
+import { ApiError } from "@ai/core";
 import { useCompanySearch } from "../api";
+import { rememberCompany, useRecentCompanies } from "../lib/recent";
+import { globalSections } from "../nav";
 import type { Company } from "../types";
 import { AppShell } from "../ui/AppShell";
-import { Empty, Panel, SkeletonRows } from "../ui/primitives";
+import { Icon } from "../ui/Icon";
+import { Btn, Callout, Empty, Kbd, Panel, Pill, SkeletonRows } from "../ui/primitives";
 
-const RECENT_KEY = "m15.recent-companies";
-
-function readRecent(): string[] {
-  try {
-    return JSON.parse(localStorage.getItem(RECENT_KEY) ?? "[]");
-  } catch {
-    return [];
-  }
-}
-
-export function rememberCompany(id: string) {
-  const next = [id, ...readRecent().filter((x) => x !== id)].slice(0, 4);
-  localStorage.setItem(RECENT_KEY, JSON.stringify(next));
-}
+// Re-exported: `rememberCompany` moved to `lib/recent` when the home page
+// needed it too, and three call sites import it from here.
+export { rememberCompany } from "../lib/recent";
 
 function initials(name: string) {
   const words = name.split(/\s+/).filter(Boolean);
@@ -40,12 +39,14 @@ function initials(name: string) {
 
 function CompanyRow({ company }: { company: Company }) {
   const facts = [company.sector, company.hq, company.size_band].filter(Boolean);
+  const reports = company.report_count ?? 0;
+
   return (
     <li>
       <Link
         to={`/companies/${company.id}`}
         onClick={() => rememberCompany(company.id)}
-        className="group flex items-center gap-4 border-b border-line px-1 py-3.5 transition-colors last:border-b-0 hover:bg-surface-sunken"
+        className="group flex items-center gap-4 border-b border-hairline px-1 py-3.5 transition-colors last:border-b-0 hover:bg-surface-sunken"
       >
         <span
           aria-hidden
@@ -66,12 +67,27 @@ function CompanyRow({ company }: { company: Company }) {
           )}
         </span>
 
-        <span
-          aria-hidden
-          className="shrink-0 text-ink-faint transition-transform duration-150 group-hover:translate-x-0.5 group-hover:text-brand"
-        >
-          →
+        {/*
+          The evidence, before the click. `confirmed` green only from three
+          reports up, because that is the threshold the rest of the module uses
+          to stop calling a drive "thin" — the colour has to mean the same thing
+          here as it does on the page it leads to.
+        */}
+        <span className="hidden shrink-0 sm:block">
+          {reports > 0 ? (
+            <Pill tone={reports >= 3 ? "confirmed" : "reported"} icon="document">
+              {reports} {reports === 1 ? "report" : "reports"}
+            </Pill>
+          ) : (
+            <Pill tone="neutral">no reports yet</Pill>
+          )}
         </span>
+
+        <Icon
+          name="arrowRight"
+          size={16}
+          className="shrink-0 text-ink-faint transition-transform duration-150 group-hover:translate-x-0.5 group-hover:text-brand"
+        />
       </Link>
     </li>
   );
@@ -81,11 +97,12 @@ export function CompanySearchPage() {
   const [q, setQ] = useState("");
   const inputRef = useRef<HTMLInputElement>(null);
   const { data, isLoading, error, refetch } = useCompanySearch(q);
-  const [recentIds] = useState(readRecent);
+  const { companies: recent } = useRecentCompanies();
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === "/" && document.activeElement?.tagName !== "INPUT") {
+      const tag = document.activeElement?.tagName;
+      if (event.key === "/" && tag !== "INPUT" && tag !== "TEXTAREA") {
         event.preventDefault();
         inputRef.current?.focus();
       }
@@ -94,19 +111,31 @@ export function CompanySearchPage() {
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
-  const recent = useMemo(
-    () => (data ?? []).filter((c) => recentIds.includes(c.id)),
-    [data, recentIds],
-  );
+  /*
+    Focus the search box on a laptop; do NOT on a phone.
+
+    `autoFocus` on a `type="search"` input opens the on-screen keyboard the
+    instant the page loads, which covers the bottom half of the results the page
+    just rendered — and on a list screen the results are the point. Guarded on a
+    pointer query rather than a width, because the thing that actually matters
+    is whether focusing a field summons a keyboard over the content.
+  */
+  useEffect(() => {
+    if (window.matchMedia("(hover: hover) and (pointer: fine)").matches) {
+      inputRef.current?.focus();
+    }
+  }, []);
+
+  const notFound = error instanceof ApiError && error.status === 404;
 
   return (
-    <AppShell>
+    <AppShell sections={globalSections()}>
       <header className="max-w-2xl">
         <p className="rule-label">Company Guider</p>
         <h1 className="mt-2 text-display font-semibold text-balance text-ink">
           What does this company actually ask?
         </h1>
-        <p className="mt-3 text-base text-pretty text-ink-soft">
+        <p className="measure mt-3 text-read text-pretty text-ink-soft">
           Round structure, real questions and cutoffs — assembled from your seniors' post-drive
           reports. <strong className="font-medium text-ink">Every fact shows its source and
           its date</strong>, and anything we cannot source, we do not show.
@@ -118,12 +147,11 @@ export function CompanySearchPage() {
           Company name
         </label>
         <div className="relative">
-          <span
-            aria-hidden
+          <Icon
+            name="search"
+            size={17}
             className="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-ink-faint"
-          >
-            ⌕
-          </span>
+          />
           <input
             ref={inputRef}
             id="company-q"
@@ -132,12 +160,11 @@ export function CompanySearchPage() {
             onChange={(event) => setQ(event.target.value)}
             placeholder="Zoho, TCS, Fidelity…"
             autoComplete="off"
-            autoFocus
-            className="w-full rounded-md border border-line bg-surface py-2.5 pr-14 pl-9 text-ink transition-colors outline-none placeholder:text-ink-faint hover:border-line-strong focus:border-brand"
+            className="w-full rounded-md border border-line-strong bg-surface py-2.5 pr-14 pl-10 text-ink transition-[border-color,box-shadow] outline-none placeholder:text-ink-faint hover:border-ink-faint focus:border-brand focus:ring-2 focus:ring-brand/25"
           />
-          <kbd className="provenance pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 rounded border border-line px-1.5 py-0.5">
-            /
-          </kbd>
+          <span className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2">
+            <Kbd>/</Kbd>
+          </span>
         </div>
         <p className="provenance mt-2">
           Name or any alias — “TCS”, “Tata Consultancy” and “NQT” all find the same company.
@@ -146,23 +173,36 @@ export function CompanySearchPage() {
 
       {isLoading && (
         <div className="mt-10">
-          <SkeletonRows rows={3} />
+          <SkeletonRows rows={4} />
         </div>
       )}
 
       {error && (
         <div className="mt-10 max-w-2xl">
-          <ErrorNote
-            message="We couldn't reach the server."
-            detail="Is the API running on port 8115?   start_company.bat"
-            onRetry={() => refetch()}
-          />
+          <Callout
+            tone="warn"
+            title={notFound ? "That list isn't there." : "We couldn't reach the server."}
+            action={
+              <Btn variant="secondary" size="sm" icon="refresh" onClick={() => refetch()}>
+                Try again
+              </Btn>
+            }
+          >
+            <p className="mt-1">
+              {notFound
+                ? "The company list endpoint answered 404. Nothing you typed caused this."
+                : "This is on our side. Nothing you typed caused it, and trying again in a moment usually works."}
+            </p>
+            <p className="provenance mt-2">
+              running locally? the M15 API answers on port 8115 · start_company.bat
+            </p>
+          </Callout>
         </div>
       )}
 
       {data && data.length === 0 && (
         <div className="mt-10">
-          <Empty title={`No company matches “${q}”`}>
+          <Empty title={`No company matches “${q}”`} icon="search">
             <p>
               We only hold companies that have visited your campus, or that the placement cell
               has added. Ask them to add it — that is a five-minute job, not a feature request.
@@ -173,9 +213,19 @@ export function CompanySearchPage() {
 
       {data && data.length > 0 && (
         <>
-          {!q && recent.length > 0 && (
+          {/*
+            Shown whenever there ARE recents, not only when the box is empty.
+            The old condition was `!q && recent.length > 0` over a list derived
+            from the current result set, so this section vanished on the first
+            keystroke — precisely when a student hunting for a company they had
+            open yesterday would want it.
+          */}
+          {recent.length > 0 && (
             <section className="mt-10">
-              <p className="rule-label">Recently opened</p>
+              <div className="flex items-baseline justify-between border-b border-line pb-2">
+                <p className="rule-label">Recently opened</p>
+                <p className="provenance">yours, on this device only</p>
+              </div>
               <Panel className="mt-2.5 px-3.5">
                 <ul>
                   {recent.map((company) => (

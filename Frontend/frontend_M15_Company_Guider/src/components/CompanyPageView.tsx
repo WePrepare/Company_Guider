@@ -10,6 +10,21 @@
  * The stat rail is the change that does the most work. `4 reports · confirmed`
  * next to `4 rounds` next to `60% cutoff` is the whole company in one glance,
  * and every figure in it is a claim with a source behind it.
+ *
+ * ── Colour, reduced ─────────────────────────────────────────────────────────
+ * `theme.css` claims colour is "reserved almost entirely for verification
+ * state", and that held token-by-token while collapsing in aggregate: one
+ * viewport of this page could contain a brand-soft START HERE panel, a
+ * `confirmed` green stat, a `reported` amber stat, a `contested` red tray, a
+ * `company` purple block and a `reported-soft` thin-data warning. Six semantic
+ * hues, all shouting, which reads as a status dashboard — the exact aesthetic
+ * the design says it is avoiding — rather than as a document with citations.
+ *
+ * The rule now: **verification colour lives on the badge, never on the
+ * surrounding surface.** The stat rail is ink; the sufficiency of the evidence
+ * is a `Pill` under the number. Amber survives in exactly one place, the
+ * thin-data callout, because "treat this as one person's experience" is a
+ * warning and warnings are allowed to look like warnings.
  */
 
 import { Link, useParams } from "react-router-dom";
@@ -23,8 +38,21 @@ import {
   relativeDays,
 } from "@ai/core";
 import { useCompanyPage } from "../api";
-import { BLOCK_TITLE, type CompanyPage, type RenderedClaim } from "../types";
-import { Btn, BtnLink, Empty, Panel, Section, Stat, StatRail, WithRail } from "../ui/primitives";
+import { isStaff } from "../lib/staff";
+import { BLOCK_TITLE, ROUND_LABEL, type CompanyPage, type RenderedClaim, type RoundKind } from "../types";
+import { Icon } from "../ui/Icon";
+import {
+  Btn,
+  BtnLink,
+  Callout,
+  Empty,
+  Panel,
+  Pill,
+  Section,
+  Stat,
+  StatRail,
+  WithRail,
+} from "../ui/primitives";
 import { CompanyShell, CompanyShellFallback } from "./CompanyShell";
 import { ReportClaimButton } from "./ReportClaim";
 import { localCandidateId } from "./candidate";
@@ -49,7 +77,10 @@ function ProcessStepper({ claims }: { claims: RenderedClaim[] }) {
   return (
     <ol className="space-y-0">
       {rounds.map((round, index) => (
-        <li key={round.index} className="flex gap-3.5 border-b border-line py-2.5 last:border-b-0">
+        <li
+          key={round.index}
+          className="flex gap-3.5 border-b border-hairline py-2.5 last:border-b-0"
+        >
           <span
             aria-hidden
             className="mt-0.5 grid h-6 w-6 shrink-0 place-items-center rounded-full border border-line font-mono text-[11px] text-ink-soft"
@@ -57,8 +88,15 @@ function ProcessStepper({ claims }: { claims: RenderedClaim[] }) {
             {index + 1}
           </span>
           <span className="min-w-0 flex-1">
-            <span className="block text-sm font-medium capitalize text-ink">
-              {round.kind.replace(/_/g, " ")}
+            {/*
+              `ROUND_LABEL`, not `capitalize` over the raw enum. Title-casing
+              `hr` gives "Hr", and `gd` gives "Gd" — the two round kinds that
+              are initialisms are exactly the two that a generic transform gets
+              wrong, and the lookup table with the right strings in it already
+              exists and is already what the submission form offers.
+            */}
+            <span className="block text-sm font-medium text-ink">
+              {ROUND_LABEL[round.kind as RoundKind] ?? round.kind.replace(/_/g, " ")}
             </span>
           </span>
           {round.duration_min != null && (
@@ -88,7 +126,9 @@ export function CompanyPageView() {
   const { data, isLoading, error, refetch } = useCompanyPage(companyId, localCandidateId());
 
   if (isLoading || error || !data) {
-    return <CompanyShellFallback isLoading={isLoading} onRetry={() => refetch()} />;
+    return (
+      <CompanyShellFallback isLoading={isLoading} error={error} onRetry={() => refetch()} />
+    );
   }
 
   const page: CompanyPage = data;
@@ -100,14 +140,36 @@ export function CompanyPageView() {
 
   const preparationBlockedBy = page.degraded.find((d) => d.needs_module === "M04");
   const process = page.fact_blocks.process?.claims ?? [];
+  // `weakest` is indexed below. It was indexed with no guard, so an empty array
+  // rendered an empty <strong> in the middle of a sentence — "your weakest topic
+  // for this company is , across 4 reports".
+  const weakest = page.preparation?.weakest?.[0];
+  const submitTo = `/companies/${companyId}/submit`;
 
   return (
     <CompanyShell page={page}>
       <header>
         <h1 className="text-display font-semibold text-balance text-ink">{page.company_name}</h1>
-        <p className="provenance mt-2">
-          assembled {relativeDays(page.assembled_at)}
-          {page.campus && ` · ${page.campus}`}
+        <p className="provenance mt-2 flex flex-wrap items-center gap-x-2">
+          <span>
+            assembled {relativeDays(page.assembled_at)}
+            {page.campus && ` · ${page.campus}`}
+          </span>
+          {/*
+            The student's way into the compliance view. The curation console is
+            staff-only now — it can rewrite a company's canonical URLs and start
+            an outbound crawl, which has no business in a student's nav — but
+            "where did this page come from" is exactly the question this module
+            exists to answer, so the read-only half stays one tap from the
+            provenance line that raises it.
+          */}
+          <Link
+            to={`/companies/${companyId}/sources`}
+            className="inline-flex items-center gap-1 text-brand underline decoration-dotted underline-offset-2 hover:no-underline"
+          >
+            where this came from
+            <Icon name="chevronRight" size={12} />
+          </Link>
         </p>
       </header>
 
@@ -125,12 +187,21 @@ export function CompanyPageView() {
           <Stat
             value={page.report_count}
             label={page.report_count === 1 ? "student report" : "student reports"}
-            sub={page.data_sufficiency}
-            tone={page.report_count >= 3 ? "confirmed" : "reported"}
+            sub={<Pill tone={page.report_count >= 3 ? "confirmed" : "reported"}>
+              {page.data_sufficiency}
+            </Pill>}
           />
-          <Stat value={rounds ?? "—"} label="rounds reported" sub={rounds ? "from the corpus" : "not reported"} />
-          <Stat value={cutoff ?? "—"} label="stated cutoff" sub={cutoff ? "company stated" : "not stated"} />
-          <Stat value={confirmed} label="confirmed facts" sub="two or more sources" tone="muted" />
+          <Stat
+            value={rounds ?? "—"}
+            label="rounds reported"
+            sub={rounds ? "from the corpus" : "not reported"}
+          />
+          <Stat
+            value={cutoff ?? "—"}
+            label="stated cutoff"
+            sub={cutoff ? "company stated" : "not stated"}
+          />
+          <Stat value={confirmed} label="confirmed facts" sub="two or more sources" />
         </StatRail>
       </div>
 
@@ -140,13 +211,20 @@ export function CompanyPageView() {
             <>
               {page.start_here && (
                 <Panel tone="brand" className="p-4">
-                  <p className="rule-label text-brand">Start here</p>
+                  <p className="rule-label flex items-center gap-1.5 text-brand">
+                    <Icon name="zap" size={13} />
+                    Start here
+                  </p>
                   <h2 className="mt-1.5 text-sm font-semibold text-ink">
                     {page.start_here.headline}
                   </h2>
                   <p className="mt-1 text-sm text-ink-soft">{page.start_here.detail}</p>
-                  <BtnLink to={page.start_here.cta_target} className="mt-3.5 w-full" size="sm">
-                    {page.start_here.cta_label} →
+                  <BtnLink
+                    to={page.start_here.cta_target}
+                    className="mt-3.5 w-full"
+                    iconAfter="arrowRight"
+                  >
+                    {page.start_here.cta_label}
                   </BtnLink>
                 </Panel>
               )}
@@ -157,12 +235,13 @@ export function CompanyPageView() {
                   Three minutes of your time is the whole reason the next batch has anything to
                   read.
                 </p>
-                <Link
-                  to={`/companies/${companyId}/submit`}
-                  className="mt-3 inline-flex w-full items-center justify-center rounded-md border border-line-strong px-3 py-1.5 text-sm font-medium text-ink transition-colors hover:bg-surface-sunken"
-                >
+                {/* One affordance, one component. There were two "go to submit"
+                    buttons on this page — a hand-rolled <Link> with inline
+                    classes here and a <Btn> in the empty state — styled
+                    differently, on the same screen, for the same action. */}
+                <BtnLink to={submitTo} variant="secondary" className="mt-3 w-full" icon="send">
                   I gave this drive
-                </Link>
+                </BtnLink>
               </Panel>
 
               {page.ratings.length > 0 && (
@@ -171,7 +250,7 @@ export function CompanyPageView() {
                   <ul className="mt-2 space-y-1.5">
                     {page.ratings.map((rating) => (
                       <li key={rating.aspect} className="flex items-baseline gap-2 text-sm">
-                        <span className="flex-1 truncate capitalize text-ink-soft">
+                        <span className="flex-1 truncate text-ink-soft capitalize">
                           {rating.aspect.replace(/_/g, " ")}
                         </span>
                         <span className="font-medium text-ink" data-numeric>
@@ -191,16 +270,15 @@ export function CompanyPageView() {
           {page.data_sufficiency === "none" && (
             <Empty
               title="We don't have much on this company yet"
+              icon="building"
               action={
                 <>
-                  <Link
-                    to={`/companies/${companyId}/submit`}
-                    className="rounded-md bg-brand px-3.5 py-1.5 text-sm font-medium text-white hover:bg-brand-hover"
-                  >
+                  <BtnLink to={submitTo} icon="send">
                     Add your experience
-                  </Link>
+                  </BtnLink>
                   <Btn
                     variant="secondary"
+                    icon="copy"
                     onClick={() => navigator.clipboard?.writeText(window.location.href)}
                   >
                     Copy link for your seniors
@@ -216,17 +294,22 @@ export function CompanyPageView() {
           )}
 
           {page.data_sufficiency === "thin" && (
-            <p className="rounded-panel border border-reported-line bg-reported-soft px-4 py-3 text-sm text-ink-soft">
-              <strong className="font-medium text-ink">
-                Only {page.report_count} report so far.
-              </strong>{" "}
-              Treat everything below as one person's experience, not the pattern.
-            </p>
+            <Callout
+              tone="warn"
+              title={`Only ${page.report_count} ${
+                page.report_count === 1 ? "report" : "reports"
+              } so far.`}
+            >
+              <p className="mt-0.5">
+                Treat everything below as one person's experience, not the pattern.
+              </p>
+            </Callout>
           )}
 
           {process.length > 0 && (
             <Section
               label="From the corpus"
+              icon="listChecks"
               title={BLOCK_TITLE.process}
               meta={`${process[0].corroboration_count} reports · ${relativeDays(
                 process[0].freshest_source_at,
@@ -255,7 +338,7 @@ export function CompanyPageView() {
                 }
               >
                 {solid.length > 0 ? (
-                  <ul className="divide-y divide-line">
+                  <ul className="divide-y divide-hairline">
                     {solid.map((claim) => (
                       <ClaimRow key={claim.claim_id} claim={claim} />
                     ))}
@@ -292,6 +375,7 @@ export function CompanyPageView() {
               <Section
                 key={kind}
                 label="Official material ↔ the corpus"
+                icon="scales"
                 title={BLOCK_TITLE[kind]}
                 meta={relativeDays(block?.freshest_source_at ?? page.assembled_at)}
               >
@@ -312,15 +396,15 @@ export function CompanyPageView() {
           {(["products", "tech_stack", "recent_work", "locations"] as const).some(
             (kind) => page.fact_blocks[kind]?.claims.length,
           ) && (
-            <Section label="Official material" title="About the company">
+            <Section label="Official material" icon="building" title="About the company">
               <div className="space-y-5">
                 {(["products", "tech_stack", "recent_work", "locations"] as const).map((kind) => {
                   const block = page.fact_blocks[kind];
                   if (!block || block.claims.length === 0) return null;
                   return (
                     <div key={kind}>
-                      <p className="rule-label">{BLOCK_TITLE[kind]}</p>
-                      <ul className="mt-1 divide-y divide-line">
+                      <h3 className="rule-label">{BLOCK_TITLE[kind]}</h3>
+                      <ul className="mt-1 divide-y divide-hairline">
                         {block.claims.map((claim) => (
                           <ClaimRow key={claim.claim_id} claim={claim} />
                         ))}
@@ -334,29 +418,35 @@ export function CompanyPageView() {
 
           <Section
             title="Your preparation"
+            icon="target"
             meta={preparationBlockedBy ? "needs M04" : undefined}
             action={
               page.preparation ? (
                 <Link
                   to={`/companies/${companyId}/prep`}
-                  className="text-sm font-medium text-brand hover:underline"
+                  className="inline-flex items-center gap-1 text-sm font-medium text-brand hover:underline"
                 >
-                  Open →
+                  Open
+                  <Icon name="arrowRight" size={14} />
                 </Link>
               ) : undefined
             }
           >
             {preparationBlockedBy ? (
-              <p className="rounded-panel border border-reported-line bg-reported-soft px-4 py-3 text-sm text-ink-soft">
-                {preparationBlockedBy.explanation}
+              <Callout tone="warn">
+                <p>{preparationBlockedBy.explanation}</p>
+              </Callout>
+            ) : page.preparation && weakest ? (
+              <p className="text-sm text-ink-soft">
+                Your weakest topic for this company is{" "}
+                <strong className="font-medium text-ink capitalize">{weakest}</strong>, across{" "}
+                {page.preparation.based_on_reports} reports.
               </p>
             ) : page.preparation ? (
               <p className="text-sm text-ink-soft">
-                Your weakest topic for this company is{" "}
-                <strong className="font-medium text-ink capitalize">
-                  {page.preparation.weakest[0]}
-                </strong>
-                , across {page.preparation.based_on_reports} reports.
+                We compared you against {page.preparation.based_on_reports} reports for this drive
+                and found no topic clearly behind the others. Open the section for the
+                topic-by-topic view.
               </p>
             ) : (
               <p className="text-sm text-ink-soft">
@@ -366,6 +456,15 @@ export function CompanyPageView() {
               </p>
             )}
           </Section>
+
+          {isStaff() && (
+            <Callout tone="note" icon="shield" title="You are viewing this as placement staff.">
+              <p className="mt-0.5">
+                The curation console is in your rail. Students do not see it — they get the
+                read-only compliance view from the “where this came from” link at the top.
+              </p>
+            </Callout>
+          )}
         </WithRail>
       </div>
     </CompanyShell>

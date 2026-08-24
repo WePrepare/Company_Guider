@@ -23,6 +23,7 @@ import { useParams } from "react-router-dom";
 import { ClaimRow, CommunityTray, ContestedFact, relativeDays } from "@ai/core";
 import { useCompanyPage } from "../api";
 import type { CompanyPage, RankedQuestion, RenderedClaim } from "../types";
+import { Icon } from "../ui/Icon";
 import { CountBar, Empty, Panel, Section } from "../ui/primitives";
 import { CompanyShell, CompanyShellFallback } from "./CompanyShell";
 import { localCandidateId } from "./candidate";
@@ -76,14 +77,26 @@ function QuestionList({
     <>
       {yours.length > 0 && (
         <div className="mb-5 rounded-panel border border-brand-line bg-brand-soft p-3.5">
-          <h4 className="text-xs font-semibold tracking-wide text-brand uppercase">
+          {/* h3, not h4. The page runs h1 → h2 (Section) → this, and jumping to
+              h4 left a hole in the outline that a screen-reader user navigating
+              by heading falls straight through. */}
+          <h3 className="flex items-center gap-1.5 text-xs font-semibold tracking-wide text-brand uppercase">
+            <Icon name="target" size={13} />
             Start with these — your weakest topics
-          </h4>
-          <p className="provenance mt-1">
+          </h3>
+          {/*
+            This sentence is the ENTIRE explanation of why the order on this
+            page changed, which the module's own docblock calls essential — a
+            student who cannot see why the order changed learns nothing from it.
+            It was 11px `.provenance` at 3.95:1 on `brand-soft`: the hardest
+            text on the page to read. `.provenance` is now 12px at 5:1, and the
+            explanation is set as body copy rather than as a footnote.
+          */}
+          <p className="mt-1.5 text-sm text-ink-soft">
             {gaps.get(yours[0].claim_id)?.reason}. Ranked against your skill graph, not against
             other students.
           </p>
-          <ul className="mt-2 divide-y divide-line/60">
+          <ul className="mt-2 divide-y divide-hairline">
             {yours.map((claim) => (
               <ClaimRow key={claim.claim_id} claim={claim} />
             ))}
@@ -92,7 +105,7 @@ function QuestionList({
       )}
 
       {rest.length > 0 ? (
-        <ul className="divide-y divide-line">
+        <ul className="divide-y divide-hairline">
           {rest.map((claim) => (
             <ClaimRow key={claim.claim_id} claim={claim} />
           ))}
@@ -115,7 +128,9 @@ export function QuestionsPage() {
   const { data, isLoading, error, refetch } = useCompanyPage(companyId, localCandidateId());
 
   if (isLoading || error || !data) {
-    return <CompanyShellFallback isLoading={isLoading} onRetry={() => refetch()} />;
+    return (
+      <CompanyShellFallback isLoading={isLoading} error={error} onRetry={() => refetch()} />
+    );
   }
 
   const page: CompanyPage = data;
@@ -149,6 +164,7 @@ export function QuestionsPage() {
         {topics.length > 0 && (
           <Section
             label="From the corpus"
+            icon="chart"
             title="Topics, by how often they came up"
             meta={`${page.report_count} reports`}
           >
@@ -168,6 +184,7 @@ export function QuestionsPage() {
 
         {tech.length > 0 && (
           <Section
+            icon="code"
             title="Technical questions asked"
             meta={relativeDays(page.fact_blocks.questions_tech?.freshest_source_at ?? page.assembled_at)}
           >
@@ -177,6 +194,7 @@ export function QuestionsPage() {
 
         {hr.length > 0 && (
           <Section
+            icon="quote"
             title="HR questions asked"
             meta={relativeDays(page.fact_blocks.questions_hr?.freshest_source_at ?? page.assembled_at)}
           >
@@ -185,7 +203,7 @@ export function QuestionsPage() {
         )}
 
         {topics.length === 0 && tech.length === 0 && hr.length === 0 && (
-          <Empty title="No questions reported yet">
+          <Empty title="No questions reported yet" icon="listChecks">
             <p>
               This is the part of the page that only your seniors can fill in. One post-drive
               report is three minutes and it is what the next batch reads.

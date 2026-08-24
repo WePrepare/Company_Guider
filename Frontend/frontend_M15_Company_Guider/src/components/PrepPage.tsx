@@ -11,26 +11,104 @@
  * is visibly ours: indented, marked, and captioned. A point grounded only on
  * the company describing itself renders in the company palette with a "Company
  * says" label and never a check mark (AC-15.7).
+ *
+ * ── The coverage bars, and the bug that was in them ─────────────────────────
+ * This screen used to render per-topic mastery through `CountBar`:
+ *
+ *     <CountBar label={topic} count={Math.round(score * 100)} max={100} />
+ *
+ * `CountBar`'s right column is `{count} report(s)`. `per_topic` is a mastery
+ * score in [0, 1]. So a mastery of 0.62 rendered as **"arrays ▓▓▓▓▓▓░░░░ 62
+ * reports"** — beside a stat saying there were three — and the page captioned
+ * itself *"Coverage bars, not a readiness score. A single number like '62%
+ * ready' is the most memorable thing on a page and the least defensible"* while
+ * displaying exactly that number, mislabelled as evidence, in the module whose
+ * identity is "counts, never percentages" and "if you cannot show the evidence,
+ * do not show the number."
+ *
+ * The fix is not a `unit` prop. It is `MasteryBar` from `@ai/core` — the
+ * component M04 owns for precisely this, which **cannot** render a bare number
+ * because it renders a WORD ("needs work", "solid", "strong"), enforces "not
+ * tested is not zero", and distinguishes its states by texture as well as hue
+ * so they survive greyscale. Using it here also means the coverage view a
+ * student sees in M15 is the same one they will see in M04 and M16, which is
+ * the entire argument for core owning it.
  */
 
 import { Link, useParams } from "react-router-dom";
 
-import { DependencyAlert } from "@ai/core";
+import {
+  DependencyAlert,
+  MasteryBar,
+  STATE_LABEL,
+  type MasteryState,
+  type MasteryValue,
+} from "@ai/core";
 import { useCompanyPage } from "../api";
 import type { CompanyPage, RenderedTalkingPoint } from "../types";
-import { BtnLink, CountBar, Empty, Panel, Section, Stat, StatRail } from "../ui/primitives";
+import { Icon } from "../ui/Icon";
+import {
+  BtnLink,
+  Callout,
+  Empty,
+  Panel,
+  Pill,
+  Section,
+  Stat,
+  StatRail,
+} from "../ui/primitives";
 import { CompanyShell, CompanyShellFallback } from "./CompanyShell";
 import { localCandidateId } from "./candidate";
+
+/**
+ * A mastery probability, banded into the state `MasteryBar` renders.
+ *
+ * The bands live here rather than in core because they are a DISPLAY decision
+ * and core's component takes the state as given. They are also a stopgap that
+ * should be written down as one: `/preparation` sends `per_topic` as a bare
+ * `Record<string, number>`, so M15 is banding a number whose semantics M04
+ * owns. The moment that endpoint sends `MasteryValue` — with the real state,
+ * `n_direct` and staleness — this function should be deleted rather than
+ * tuned, because a second definition of "weak" in a second repo is exactly how
+ * the platform ends up with two answers to the same question.
+ *
+ * Until then, note what is deliberately NOT done: nothing here can produce
+ * `not_tested`. A topic absent from `per_topic` was never measured, and it is
+ * absent from the list; inventing `not_tested` from a score of 0 would be the
+ * exact regression AC-4.2 guards against.
+ */
+function bandOf(score: number): MasteryState {
+  if (score < 0.4) return "weak";
+  if (score < 0.7) return "adequate";
+  return "strong";
+}
+
+function toMastery(topic: string, score: number): MasteryValue {
+  return {
+    concept_id: topic,
+    name: topic,
+    state: bandOf(score),
+    mastery_p: score,
+    // No `n_direct`: M15 does not see M04's evidence ledger, and core v0.6.0
+    // made the field optional precisely so a caller in this position renders
+    // no count rather than a fabricated "tested 0×".
+  };
+}
 
 function TalkingPoint({ point }: { point: RenderedTalkingPoint }) {
   const stated = point.stance === "company_stated";
 
+  /*
+    One accent per card, not three.
+
+    This could render a `company-soft` purple surface, a `brand-line` left rule
+    and a `contested-soft` "Don't say" box within 120px of vertical space —
+    three semantic hues in one card, on a page that is otherwise ink on white.
+    The surface stays neutral; the stance is a `Pill`, which is where
+    verification and stance colour belongs.
+  */
   return (
-    <li
-      className={`rounded-panel border p-4 ${
-        stated ? "border-company-line bg-company-soft" : "border-line bg-surface"
-      }`}
-    >
+    <li className="panel p-4">
       <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
         <p className="min-w-0 flex-1 text-section font-medium text-ink">“{point.prompt}”</p>
         {point.prompt_corroboration > 0 && (
@@ -41,14 +119,20 @@ function TalkingPoint({ point }: { point: RenderedTalkingPoint }) {
       </div>
 
       {stated && (
-        <p className="mt-1.5 inline-flex items-center gap-1.5 rounded border border-company-line px-1.5 py-0.5 text-[11px] font-medium text-company">
-          Company says — not independently confirmed
+        <p className="mt-2">
+          <Pill tone="company" icon="building">
+            Company says — not independently confirmed
+          </Pill>
         </p>
       )}
 
       <div className="mt-3 border-l-2 border-brand-line pl-3.5">
-        <p className="text-sm text-ink">{point.suggested_angle}</p>
-        <p className="provenance mt-1">
+        <p className="text-read text-pretty text-ink">{point.suggested_angle}</p>
+        {/* The one generated block on the page, marked as such. This caption
+            was 11px at 3.75:1 — the label doing the disclosure was the least
+            legible thing in the card it was disclosing. */}
+        <p className="provenance mt-1.5 flex items-center gap-1.5">
+          <Icon name="sparkles" size={12} />
           our suggested framing · grounded on {point.grounding_claim_ids.length}{" "}
           {point.grounding_claim_ids.length === 1 ? "sourced fact" : "sourced facts"}
         </p>
@@ -58,9 +142,7 @@ function TalkingPoint({ point }: { point: RenderedTalkingPoint }) {
         <ul className="mt-3 space-y-1">
           {point.likely_followups.map((followup, index) => (
             <li key={index} className="flex gap-2 text-sm text-ink-soft">
-              <span aria-hidden className="text-ink-faint">
-                ↳
-              </span>
+              <Icon name="cornerDownRight" size={14} className="mt-1 text-ink-faint" />
               <span>{followup}</span>
             </li>
           ))}
@@ -68,8 +150,11 @@ function TalkingPoint({ point }: { point: RenderedTalkingPoint }) {
       )}
 
       {point.avoid && (
-        <p className="mt-3 rounded border border-contested-line bg-contested-soft px-2.5 py-1.5 text-sm text-ink">
-          <strong className="font-medium">Don't say:</strong> {point.avoid}
+        <p className="mt-3 flex gap-2 rounded-md border border-contested-line bg-contested-soft px-2.5 py-2 text-sm text-ink">
+          <Icon name="alert" size={15} className="mt-0.5 text-contested" />
+          <span>
+            <strong className="font-medium">Don't say:</strong> {point.avoid}
+          </span>
         </p>
       )}
     </li>
@@ -81,13 +166,18 @@ export function PrepPage() {
   const { data, isLoading, error, refetch } = useCompanyPage(companyId, localCandidateId());
 
   if (isLoading || error || !data) {
-    return <CompanyShellFallback isLoading={isLoading} onRetry={() => refetch()} />;
+    return (
+      <CompanyShellFallback isLoading={isLoading} error={error} onRetry={() => refetch()} />
+    );
   }
 
   const page: CompanyPage = data;
   const blockedByM04 = page.degraded.find((d) => d.needs_module === "M04");
   const generationOff = page.degraded.find((d) => d.needs_module === "LLM");
+  // Weakest first: the order IS the recommendation, and it is the only
+  // personalisation on this screen.
   const topics = Object.entries(page.preparation?.per_topic ?? {}).sort((a, b) => a[1] - b[1]);
+  const weakest = page.preparation?.weakest?.[0];
 
   return (
     <CompanyShell page={page}>
@@ -98,11 +188,14 @@ export function PrepPage() {
 
       {page.start_here && (
         <Panel tone="brand" className="mt-6 p-5">
-          <p className="rule-label text-brand">Start here</p>
+          <p className="rule-label flex items-center gap-1.5 text-brand">
+            <Icon name="zap" size={13} />
+            Start here
+          </p>
           <h2 className="mt-1.5 text-section font-semibold text-ink">{page.start_here.headline}</h2>
-          <p className="mt-1 max-w-2xl text-sm text-ink-soft">{page.start_here.detail}</p>
-          <BtnLink to={page.start_here.cta_target} className="mt-4">
-            {page.start_here.cta_label} →
+          <p className="measure mt-1 text-sm text-ink-soft">{page.start_here.detail}</p>
+          <BtnLink to={page.start_here.cta_target} className="mt-4" iconAfter="arrowRight">
+            {page.start_here.cta_label}
           </BtnLink>
         </Panel>
       )}
@@ -110,6 +203,7 @@ export function PrepPage() {
       <div className="mt-10 space-y-10">
         <Section
           label="You, against this drive"
+          icon="target"
           title="Coverage by topic"
           meta={page.preparation ? `${page.preparation.based_on_reports} reports` : undefined}
         >
@@ -119,38 +213,51 @@ export function PrepPage() {
             <>
               <StatRail>
                 <Stat
-                  value={page.preparation.weakest[0] ?? "—"}
+                  value={weakest ?? "—"}
                   label="biggest gap"
-                  sub="lowest mastery among topics they ask"
-                  tone="reported"
+                  sub="lowest coverage among topics they ask"
                 />
                 <Stat value={topics.length} label="topics compared" sub="from the corpus" />
                 <Stat
                   value={page.preparation.based_on_reports}
                   label="reports behind this"
                   sub="minimum three"
-                  tone="muted"
                 />
               </StatRail>
-              <Panel className="mt-6 px-4 py-3">
-                <ul>
-                  {topics.map(([topic, score]) => (
-                    <CountBar
+
+              <Panel className="mt-6 divide-y divide-hairline px-4">
+                {topics.map(([topic, score]) => {
+                  const value = toMastery(topic, score);
+                  return (
+                    <div
                       key={topic}
-                      label={topic}
-                      count={Math.round(score * 100)}
-                      max={100}
-                    />
-                  ))}
-                </ul>
+                      className="flex flex-wrap items-center gap-x-4 gap-y-1 py-2.5"
+                    >
+                      <span className="w-32 shrink-0 truncate text-sm text-ink capitalize">
+                        {topic}
+                      </span>
+                      {/* Full-width track on a phone, as §8 asks. */}
+                      <MasteryBar value={value} width="w-32 sm:w-40" />
+                      <Link
+                        to={`/companies/${companyId}/questions`}
+                        className="provenance ml-auto text-brand underline decoration-dotted underline-offset-2 hover:no-underline"
+                      >
+                        see the questions
+                      </Link>
+                    </div>
+                  );
+                })}
               </Panel>
-              <p className="provenance mt-2">
-                Coverage bars, not a readiness score. A single number like “62% ready” is the most
-                memorable thing on a page and the least defensible.
+
+              <p className="provenance mt-2.5">
+                Coverage in words, not a readiness score. A single number like “62% ready” is the
+                most memorable thing on a page and the least defensible — and{" "}
+                {STATE_LABEL.weak} / {STATE_LABEL.adequate} / {STATE_LABEL.strong} is exactly as
+                much precision as three reports support.
               </p>
             </>
           ) : (
-            <Empty title="Not enough reports for this drive yet">
+            <Empty title="Not enough reports for this drive yet" icon="target">
               <p>
                 We need at least three before comparing you against its bar. We would rather show
                 nothing than a number we cannot stand behind.
@@ -161,10 +268,15 @@ export function PrepPage() {
 
         <Section
           label="The one generated block"
+          icon="sparkles"
           title="What you can talk about"
-          meta={page.talking_points.length > 0 ? `${page.talking_points.length} points` : undefined}
+          meta={
+            page.talking_points.length > 0
+              ? `${page.talking_points.length} ${page.talking_points.length === 1 ? "point" : "points"}`
+              : undefined
+          }
         >
-          <p className="mb-4 max-w-2xl text-sm text-ink-soft">
+          <p className="measure mb-4 text-sm text-pretty text-ink-soft">
             The wording below is ours; the knowledge is your seniors'. Every company-specific fact
             in a suggestion traces to a sourced claim, and a point whose evidence has gone stale is
             removed rather than shown with a warning — an out-of-date “I'm excited about your
@@ -180,7 +292,7 @@ export function PrepPage() {
           ) : generationOff ? (
             <DependencyAlert degraded={[generationOff]} />
           ) : (
-            <Empty title="No talking points yet">
+            <Empty title="No talking points yet" icon="sparkles">
               <p>
                 We generate these from confirmed facts about the company, and there are not enough
                 of them yet. Nothing here is invented to fill the space.
@@ -189,16 +301,30 @@ export function PrepPage() {
           )}
         </Section>
 
-        <Section title="Practise it">
+        <Section title="Practise it" icon="mic">
           <div className="flex flex-wrap gap-2">
-            <BtnLink to={`/mock?company=${companyId}`}>Practise this format →</BtnLink>
-            <Link
+            <BtnLink to={`/mock?company=${companyId}`} iconAfter="arrowRight">
+              Practise this format
+            </BtnLink>
+            <BtnLink
               to={`/companies/${companyId}/questions`}
-              className="inline-flex items-center rounded-md border border-line-strong px-3.5 py-1.5 text-sm font-medium text-ink transition-colors hover:bg-surface-sunken"
+              variant="secondary"
+              icon="listChecks"
             >
               See what they ask
-            </Link>
+            </BtnLink>
           </div>
+          {weakest && (
+            <div className="mt-4">
+              <Callout tone="note" icon="target">
+                <p>
+                  A mock started from here uses this company's reported round format and opens on{" "}
+                  <strong className="font-medium text-ink capitalize">{weakest}</strong>, your
+                  lowest-coverage topic among the ones they ask.
+                </p>
+              </Callout>
+            </div>
+          )}
         </Section>
       </div>
     </CompanyShell>

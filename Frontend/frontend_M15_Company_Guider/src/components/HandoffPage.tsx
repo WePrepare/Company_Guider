@@ -20,11 +20,15 @@
  * we tell them (Rule 1).
  */
 
-import { Link, useLocation, useSearchParams } from "react-router-dom";
+import { useLocation, useSearchParams } from "react-router-dom";
 
-import { useHandoff } from "../api";
+import { useHandoff, useCompanyPage } from "../api";
+import { globalSections } from "../nav";
 import type { HandoffConfig } from "../types";
-import { Panel, SkeletonRows } from "../ui/primitives";
+import { AppShell } from "../ui/AppShell";
+import { Icon } from "../ui/Icon";
+import { BtnLink, Panel, Pill, SkeletonRows } from "../ui/primitives";
+import { companyRailContext, companySections } from "./CompanyShell";
 
 type Kind = "mock" | "prep_plan" | "drill";
 
@@ -57,11 +61,27 @@ export function HandoffPage() {
   const topic = params.get("topic");
 
   const handoff = useHandoff(companyId ?? undefined, target?.kind ?? "mock");
+  /*
+    The one criticism this page earned, fixed.
+
+    It rendered a bare `<main className="mx-auto max-w-2xl px-6 py-16">` — no
+    rail, no theme toggle, no palette, no way back except two in-page links. So
+    clicking "Practise this format" from a company page dropped the entire
+    chrome, which feels like leaving the app rather than moving inside it. It now
+    renders in `AppShell` with the originating company's sections intact, which
+    is the whole point: a handoff should read as a handover, not an exit.
+  */
+  const company = useCompanyPage(companyId ?? undefined);
+  const sections = company.data ? companySections(company.data) : globalSections();
+  const context = company.data ? companyRailContext(company.data) : undefined;
 
   return (
-    <main className="mx-auto max-w-2xl px-6 py-16">
+    <AppShell sections={sections} context={context}>
       <Panel className="p-6">
-        <p className="rule-label">Handoff</p>
+        <p className="rule-label flex items-center gap-1.5">
+          <Icon name="cornerDownRight" size={13} />
+          Handoff
+        </p>
         <h1 className="mt-1.5 text-title font-semibold text-ink">
           {target ? `This continues in ${target.module}` : "This continues in another module"}
         </h1>
@@ -109,21 +129,15 @@ export function HandoffPage() {
           corpus and the company's own material, and none of it came from a model.
         </p>
         <div className="mt-5 flex flex-wrap gap-2">
-          <Link
-            to={companyId ? `/companies/${companyId}` : "/companies"}
-            className="inline-flex items-center rounded-md bg-brand px-3.5 py-1.5 text-sm font-medium text-white hover:bg-brand-hover"
-          >
-            ← Back to the company
-          </Link>
-          <Link
-            to="/companies"
-            className="inline-flex items-center rounded-md border border-line-strong px-3.5 py-1.5 text-sm font-medium text-ink transition-colors hover:bg-surface-sunken"
-          >
+          <BtnLink to={companyId ? `/companies/${companyId}` : "/companies"} icon="arrowLeft">
+            Back to {company.data?.company_name ?? "the company"}
+          </BtnLink>
+          <BtnLink to="/companies" variant="secondary" icon="search">
             All companies
-          </Link>
+          </BtnLink>
         </div>
       </Panel>
-    </main>
+    </AppShell>
   );
 }
 
@@ -136,7 +150,28 @@ export function HandoffPage() {
  * module exists to avoid.
  */
 function HandoffSummary({ config }: { config: HandoffConfig }) {
-  const topics = config.topics.filter((t) => t.topic);
+  /*
+    De-duplicated, keeping the first occurrence.
+
+    `config.topics` is one entry per ranked QUESTION, so a company that asks
+    three HR questions sends "hr" three times — which rendered three identical
+    chips and made React log a duplicate-key error. The order is the drill
+    order and must be preserved, so this is a seen-set pass rather than a sort.
+    `matches_gap` is OR-ed: if any question on the topic matches a gap, the
+    topic does.
+  */
+  const topics = Array.from(
+    config.topics
+      .filter((t) => t.topic)
+      .reduce((seen, entry) => {
+        const key = entry.topic as string;
+        const existing = seen.get(key);
+        if (existing) existing.matches_gap ||= entry.matches_gap;
+        else seen.set(key, { topic: key, matches_gap: entry.matches_gap });
+        return seen;
+      }, new Map<string, { topic: string; matches_gap: boolean }>())
+      .values(),
+  );
 
   return (
     <div className="mt-2 space-y-3 text-sm">
@@ -150,8 +185,11 @@ function HandoffSummary({ config }: { config: HandoffConfig }) {
         <div>
           <p className="provenance">Round format</p>
           <ul className="mt-1 space-y-1">
-            {config.rounds.map((round) => (
-              <li key={round.text} className="flex flex-wrap items-baseline gap-x-2 text-ink">
+            {/* Keyed by position, not by `round.text`. Two rounds of a drive
+                routinely read the same ("hr", "hr"), and React logged a
+                duplicate-key error and reused the wrong node for the second. */}
+            {config.rounds.map((round, index) => (
+              <li key={index} className="flex flex-wrap items-baseline gap-x-2 text-ink">
                 <span>{round.text}</span>
                 <span className="provenance">
                   {round.corroboration_count} {round.corroboration_count === 1 ? "report" : "reports"}
@@ -172,16 +210,11 @@ function HandoffSummary({ config }: { config: HandoffConfig }) {
           <p className="provenance">Topics, in the order it would drill them</p>
           <ul className="mt-1 flex flex-wrap gap-1.5">
             {topics.map((entry) => (
-              <li
-                key={entry.topic}
-                className={`rounded-md border px-2 py-0.5 text-xs ${
-                  entry.matches_gap
-                    ? "border-brand/40 bg-brand/10 text-ink"
-                    : "border-line text-ink-soft"
-                }`}
-              >
-                {entry.topic}
-                {entry.matches_gap && " · your gap"}
+              <li key={entry.topic}>
+                <Pill tone={entry.matches_gap ? "brand" : "neutral"}>
+                  {entry.topic}
+                  {entry.matches_gap && " · your gap"}
+                </Pill>
               </li>
             ))}
           </ul>

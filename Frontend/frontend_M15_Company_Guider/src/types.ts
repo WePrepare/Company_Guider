@@ -45,6 +45,15 @@ export type RoundKind =
   | "managerial"
   | "aptitude";
 
+/**
+ * A row in the company list.
+ *
+ * Mirrors `CompanyListItem`, not the `Company` table. `report_count` is the
+ * field that makes the list screen worth having: it is the one thing this
+ * module knows that nothing else does — how much evidence exists on a company
+ * — and knowing it BEFORE the click is what stops a student tapping a company
+ * with nothing behind it and concluding the product is thin.
+ */
 export interface Company {
   id: string;
   canonical_name: string;
@@ -52,6 +61,8 @@ export interface Company {
   sector: string;
   size_band: string;
   hq: string;
+  /** Live post-drive submissions. Optional so an older API still deserialises. */
+  report_count?: number;
 }
 
 export interface FactBlock {

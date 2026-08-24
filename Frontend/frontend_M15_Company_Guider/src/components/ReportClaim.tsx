@@ -18,13 +18,25 @@
  * about that student's round, not about the company — so we say a person will
  * look, and we say the fastest fix is their own submission (§17.9: the
  * correction for a wrong fact is more evidence, not fewer facts).
+ *
+ * ── What the rebuild changed ────────────────────────────────────────────────
+ * The dialog was a hand-rolled `fixed inset-0` with `role="dialog"` and
+ * `aria-modal="true"` on a plain div: no focus trap, so Tab walked out of it and
+ * down the page behind; no focus restoration, so closing it dropped a keyboard
+ * user at the top of the document; and no Escape handler at all. It now uses the
+ * shared `Modal`, which owns all three. The success message also gained
+ * `role="status"` — the dialog swaps its own content in place, and without a
+ * live region a screen-reader user pressed "Send" and heard nothing back.
  */
 
-import { useState } from "react";
+import { useId, useState } from "react";
 
 import type { RenderedClaim } from "@ai/core";
 import { useReportClaim } from "../api";
 import { REPORT_REASON_LABEL, type ReportReason } from "../types";
+import { Field, SelectInput, TextArea } from "../ui/fields";
+import { Icon } from "../ui/Icon";
+import { Modal } from "../ui/Overlay";
 import { Btn } from "../ui/primitives";
 import { localCandidateId } from "./candidate";
 
@@ -45,30 +57,33 @@ export function ReportClaimButton({
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="provenance underline decoration-dotted underline-offset-2 hover:text-ink"
+        className="provenance inline-flex items-center gap-1 underline decoration-dotted underline-offset-2 hover:text-ink hover:no-underline"
       >
+        <Icon name="alert" size={12} />
         Something wrong?
       </button>
-      {open && (
-        <ReportDialog
-          claims={claims}
-          sectionTitle={sectionTitle}
-          onClose={() => setOpen(false)}
-        />
-      )}
+      <ReportDialog
+        open={open}
+        claims={claims}
+        sectionTitle={sectionTitle}
+        onClose={() => setOpen(false)}
+      />
     </>
   );
 }
 
 function ReportDialog({
+  open,
   claims,
   sectionTitle,
   onClose,
 }: {
+  open: boolean;
   claims: RenderedClaim[];
   sectionTitle: string;
   onClose: () => void;
 }) {
+  const headingId = useId();
   const [claimId, setClaimId] = useState(claims[0]?.claim_id ?? "");
   const [reason, setReason] = useState<ReportReason>("outdated");
   const [note, setNote] = useState("");
@@ -77,72 +92,68 @@ function ReportDialog({
   const filed = report.isSuccess;
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-ink/40 p-4"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="report-heading"
-      onClick={(event) => {
-        if (event.target === event.currentTarget) onClose();
-      }}
-    >
-      <div className="w-full max-w-lg rounded-xl border border-line bg-surface p-5 shadow-lg">
-        <p className="rule-label">{sectionTitle}</p>
-        <h2 id="report-heading" className="mt-1 text-section font-semibold text-ink">
-          {filed ? "Thanks — a person will look at this" : "Tell us what's wrong"}
-        </h2>
+    <Modal open={open} onClose={onClose} labelledBy={headingId} className="max-w-lg p-5">
+      <p className="rule-label">{sectionTitle}</p>
+      <h2 id={headingId} className="mt-1 text-section font-semibold text-ink">
+        {filed ? "Thanks — a person will look at this" : "Tell us what's wrong"}
+      </h2>
 
-        {filed ? (
-          <>
-            <p className="mt-3 text-sm text-ink-soft">
-              This does not change the page yet, and that is deliberate. One report against a
-              fact several students have confirmed is evidence about one drive, not about the
-              company — so it goes to a reviewer rather than straight onto the page.
-            </p>
-            <p className="mt-3 text-sm text-ink-soft">
-              The fastest way to correct it is your own submission: a second account is what
-              moves a claim, and it takes about three minutes.
-            </p>
-            <div className="mt-5 flex justify-end gap-2">
-              <Btn variant="ghost" onClick={onClose}>
-                Close
-              </Btn>
-            </div>
-          </>
-        ) : (
-          <>
-            <p className="mt-2 text-sm text-ink-soft">
-              We will not remove the fact on one report. It queues a review, and your account
-              is recorded beside the ones already there.
-            </p>
+      {filed ? (
+        <div role="status">
+          <p className="mt-3 text-sm text-ink-soft">
+            This does not change the page yet, and that is deliberate. One report against a
+            fact several students have confirmed is evidence about one drive, not about the
+            company — so it goes to a reviewer rather than straight onto the page.
+          </p>
+          <p className="mt-3 text-sm text-ink-soft">
+            The fastest way to correct it is your own submission: a second account is what
+            moves a claim, and it takes about three minutes.
+          </p>
+          <div className="mt-5 flex justify-end gap-2">
+            <Btn variant="secondary" onClick={onClose}>
+              Close
+            </Btn>
+          </div>
+        </div>
+      ) : (
+        <>
+          <p className="mt-2 text-sm text-ink-soft">
+            We will not remove the fact on one report. It queues a review, and your account
+            is recorded beside the ones already there.
+          </p>
 
-            <label className="mt-4 block text-sm font-medium text-ink" htmlFor="report-claim">
-              Which one?
-            </label>
-            <select
-              id="report-claim"
-              value={claimId}
-              onChange={(event) => setClaimId(event.target.value)}
-              className="mt-1 w-full rounded-md border border-line-strong bg-surface px-3 py-2 text-sm text-ink"
-            >
-              {claims.map((claim) => (
-                <option key={claim.claim_id} value={claim.claim_id}>
-                  {claim.text.length > 90 ? `${claim.text.slice(0, 90)}…` : claim.text}
-                </option>
-              ))}
-            </select>
+          <div className="mt-4 space-y-4">
+            <Field label="Which one?">
+              {({ id }) => (
+                <SelectInput
+                  id={id}
+                  value={claimId}
+                  onChange={(event) => setClaimId(event.target.value)}
+                >
+                  {claims.map((claim) => (
+                    <option key={claim.claim_id} value={claim.claim_id}>
+                      {claim.text.length > 90 ? `${claim.text.slice(0, 90)}…` : claim.text}
+                    </option>
+                  ))}
+                </SelectInput>
+              )}
+            </Field>
 
-            <fieldset className="mt-4">
+            <fieldset>
               <legend className="text-sm font-medium text-ink">What's wrong with it?</legend>
-              <div className="mt-1.5 space-y-1.5">
+              <div className="mt-2 space-y-1">
                 {REASONS.map((value) => (
-                  <label key={value} className="flex items-center gap-2 text-sm text-ink-soft">
+                  <label
+                    key={value}
+                    className="tap-target flex min-h-8 items-center gap-2.5 text-sm text-ink-soft"
+                  >
                     <input
                       type="radio"
                       name="report-reason"
                       value={value}
                       checked={reason === value}
                       onChange={() => setReason(value)}
+                      className="h-4 w-4 accent-brand"
                     />
                     {REPORT_REASON_LABEL[value]}
                   </label>
@@ -150,45 +161,47 @@ function ReportDialog({
               </div>
             </fieldset>
 
-            <label className="mt-4 block text-sm font-medium text-ink" htmlFor="report-note">
-              Anything else? <span className="font-normal text-ink-faint">(optional)</span>
-            </label>
-            <textarea
-              id="report-note"
-              value={note}
-              onChange={(event) => setNote(event.target.value)}
-              rows={3}
-              className="mt-1 w-full rounded-md border border-line-strong bg-surface px-3 py-2 text-sm text-ink"
-              placeholder="In my drive there were three rounds, not four."
-            />
+            <Field label="Anything else?" optional>
+              {({ id }) => (
+                <TextArea
+                  id={id}
+                  value={note}
+                  onChange={(event) => setNote(event.target.value)}
+                  rows={3}
+                  placeholder="In my drive there were three rounds, not four."
+                />
+              )}
+            </Field>
+          </div>
 
-            {report.isError && (
-              <p className="mt-3 text-sm text-contested">
-                That didn't send. Nothing was recorded — try again.
-              </p>
-            )}
+          {report.isError && (
+            <p role="alert" className="mt-3 flex items-center gap-1.5 text-sm text-contested">
+              <Icon name="alert" size={14} />
+              That didn't send. Nothing was recorded — try again.
+            </p>
+          )}
 
-            <div className="mt-5 flex justify-end gap-2">
-              <Btn variant="ghost" onClick={onClose}>
-                Cancel
-              </Btn>
-              <Btn
-                disabled={!claimId || report.isPending}
-                onClick={() =>
-                  report.mutate({
-                    claimId,
-                    reason,
-                    note,
-                    candidateId: localCandidateId(),
-                  })
-                }
-              >
-                {report.isPending ? "Sending…" : "Send to a reviewer"}
-              </Btn>
-            </div>
-          </>
-        )}
-      </div>
-    </div>
+          <div className="mt-5 flex justify-end gap-2">
+            <Btn variant="ghost" onClick={onClose}>
+              Cancel
+            </Btn>
+            <Btn
+              icon="send"
+              disabled={!claimId || report.isPending}
+              onClick={() =>
+                report.mutate({
+                  claimId,
+                  reason,
+                  note,
+                  candidateId: localCandidateId(),
+                })
+              }
+            >
+              {report.isPending ? "Sending…" : "Send to a reviewer"}
+            </Btn>
+          </div>
+        </>
+      )}
+    </Modal>
   );
 }
