@@ -1,4 +1,22 @@
-import type { NavItem } from "@ai/core";
+/**
+ * Rail contents for the screens that are not about one company.
+ *
+ * `M15_NAV` is gone. It typed `NavItem[]` for `@ai/core`'s `Layout`, which this
+ * module does not render and never did — the export was imported by nothing, in
+ * a file imported by nothing, describing a nav for a component the app replaced
+ * with `AppShell`. Three layers of dead code agreeing with each other.
+ *
+ * What the rail actually needs is a `RailSection[]`, and the reason it needs one
+ * on the home page and the search page too is the fix in §3 of the critique: the
+ * rail used to be EMPTY on every screen outside a company, so the only way back
+ * to anywhere was the wordmark.
+ */
 
-/** Nav for M15 running standalone. The platform shell supplies its own. */
-export const M15_NAV: NavItem[] = [{ to: "/companies", label: "Companies" }];
+import type { RailSection } from "./ui/embed";
+
+export function globalSections(): RailSection[] {
+  return [
+    { to: "/", label: "Home", icon: "compass" },
+    { to: "/companies", label: "Companies", icon: "building" },
+  ];
+}

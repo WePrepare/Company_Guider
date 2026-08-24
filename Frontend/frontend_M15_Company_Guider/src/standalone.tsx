@@ -4,14 +4,31 @@
  * Same routes and components as the shell mounts — this file only supplies the
  * providers the shell would otherwise own, so that debugging this module in
  * isolation exercises the real code rather than a special build.
+ *
+ * ── The route table, and the line that was deleted from it ──────────────────
+ *     <Route path="*" element={<Navigate to="/companies" replace />} />
+ *
+ * That single line was responsible for four of the failures in the UI review.
+ * `/` never rendered anything — the app opened on a search box for one feature
+ * out of nineteen. `/m01` … `/m19` silently became the company search, so
+ * eighteen modules with written specifications, reserved ports and a registry
+ * entry each appeared not to exist. A mistyped address rewrote itself, so the
+ * student never learnt they had mistyped. And a 404 was indistinguishable from
+ * a working page.
+ *
+ * A catch-all redirect looks tidy and is the opposite: it converts every
+ * unknown state into a confident wrong answer.
  */
 
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
-import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
+import { BrowserRouter, Route, Routes } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
+import { PLANNED_MODULES } from "@ai/core";
+
 import { HandoffPage } from "./components/HandoffPage";
+import { ModuleStubPage, NotFoundPage } from "./components/NotFoundPage";
 import { m15Routes } from "./routes";
 // One stylesheet, on purpose: theme.css imports @ai/core/styles.css itself so
 // Tailwind sees a single entry graph and generates utilities from both token
@@ -38,7 +55,31 @@ createRoot(document.getElementById("root")!).render(
           <Route path="/mock" element={<HandoffPage />} />
           <Route path="/practice" element={<HandoffPage />} />
           <Route path="/plan" element={<HandoffPage />} />
-          <Route path="*" element={<Navigate to="/companies" replace />} />
+
+          {/*
+            `/m01` … `/m19`, generated from core's registry rather than typed
+            out, so adding a module to the registry gives it a placeholder for
+            free and a `live: true` flag removes the placeholder the moment that
+            module mounts a real route.
+
+            Not `path="/:moduleId"` with a lookup inside: React Router ranks a
+            static segment above a dynamic one, so it would have worked — and it
+            would also have claimed every other single-segment address in the
+            app for a component whose job is to talk about modules. And not
+            `path="/m:moduleNum"`, which is what this was first written as and
+            which React Router rejects outright: a dynamic segment has to be a
+            WHOLE path segment, so `m` followed by `:moduleNum` is an invalid
+            route rather than a prefix match.
+          */}
+          {PLANNED_MODULES.map((module) => (
+            <Route
+              key={module.id}
+              path={module.path}
+              element={<ModuleStubPage id={module.id} />}
+            />
+          ))}
+
+          <Route path="*" element={<NotFoundPage />} />
         </Routes>
       </BrowserRouter>
     </QueryClientProvider>
