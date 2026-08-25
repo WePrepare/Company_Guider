@@ -39,6 +39,7 @@ import { isStaff } from "../lib/staff";
 import {
   type OfficialSourcesIn,
   useCompanyPage,
+  useCreateTakedown,
   useFetchLog,
   useFetchOfficial,
   useOfficialSources,
@@ -168,7 +169,10 @@ export function OfficialSourcesPage() {
 
       <div className="mt-10 space-y-10">
         {staff ? (
-          <CurationConsole companyId={companyId ?? ""} sources={sources} />
+          <>
+            <CurationConsole companyId={companyId ?? ""} sources={sources} />
+            <TakedownForm companyId={companyId ?? ""} />
+          </>
         ) : (
           <SourceList sources={sources} />
         )}
@@ -458,6 +462,175 @@ function CurationConsole({ companyId: id, sources }: { companyId: string; source
             <p className="mt-0.5">
               Nothing was written and nothing was requested from the company's site.
             </p>
+          </Callout>
+        )}
+      </div>
+    </Section>
+  );
+}
+
+/**
+ * Honouring a removal request (§6.8).
+ *
+ * The spec publishes a **seven-day SLA** for corrections and removals, and the
+ * backend stores the request, the action taken and the gap between them exactly
+ * so that the promise is queryable rather than asserted. `POST /admin/takedown`
+ * had no caller, so the only way to honour a company's request was to send the
+ * request by hand — which means the SLA was a sentence in a document.
+ *
+ * Two things this form has to make impossible to get wrong.
+ *
+ * **It is not the same button as "uphold a report".** A student saying a fact
+ * is wrong goes to the review queue and ends in the claim being marked
+ * contested, because §6.4 shows disagreement rather than hiding it. A COMPANY
+ * asking for their material to be removed is a different basis and a different
+ * outcome: the sources are purged. Rendering the two as variants of each other
+ * is how a reviewer eventually reaches for the wrong one.
+ *
+ * **`blocks_refetch` is the part that makes it real.** Deleting the rows alone
+ * would be silently undone by the next nightly crawl, so the block is on by
+ * default and the copy says why.
+ */
+function TakedownForm({ companyId }: { companyId: string }) {
+  const takedown = useCreateTakedown();
+  const [url, setUrl] = useState("");
+  const [domain, setDomain] = useState("");
+  const [requester, setRequester] = useState("");
+  const [reason, setReason] = useState("");
+  const [confirming, setConfirming] = useState(false);
+
+  const targeted = url.trim() || domain.trim();
+
+  return (
+    <Section title="Removal request" icon="shield" meta="7-day SLA">
+      <Callout tone="warn" icon="alert" title="This is the company's path, not a student's.">
+        <p className="mt-0.5">
+          A student who says a fact is wrong goes to the review queue, and upholding marks the
+          claim <strong className="font-medium text-ink">contested</strong> so both accounts stay
+          visible. This is for the other case — the company asking us to stop using their
+          material. It purges the sources and blocks re-fetching, and it is not reversible from
+          this screen.
+        </p>
+      </Callout>
+
+      <div className="mt-4 grid gap-4 sm:grid-cols-2">
+        <Field
+          label="URL"
+          optional
+          hint="One page. Leave blank and give a domain to cover everything from it."
+          error={urlProblem("careers_url", url)}
+        >
+          {({ id, describedBy, invalid }) => (
+            <TextInput
+              id={id}
+              aria-describedby={describedBy}
+              aria-invalid={invalid || undefined}
+              inputMode="url"
+              spellCheck={false}
+              value={url}
+              onChange={(event) => setUrl(event.target.value)}
+              placeholder="https://acme.com/careers"
+              className="font-mono text-xs"
+            />
+          )}
+        </Field>
+        <Field label="Domain" optional error={urlProblem("official_domain", domain)}>
+          {({ id, invalid }) => (
+            <TextInput
+              id={id}
+              aria-invalid={invalid || undefined}
+              spellCheck={false}
+              value={domain}
+              onChange={(event) => setDomain(event.target.value)}
+              placeholder="acme.com"
+              className="font-mono text-xs"
+            />
+          )}
+        </Field>
+        <Field label="Who asked" hint="Recorded against the request.">
+          {({ id, describedBy }) => (
+            <TextInput
+              id={id}
+              aria-describedby={describedBy}
+              value={requester}
+              onChange={(event) => setRequester(event.target.value)}
+              placeholder="careers@acme.com"
+            />
+          )}
+        </Field>
+        <Field label="Reason">
+          {({ id }) => (
+            <TextInput
+              id={id}
+              value={reason}
+              onChange={(event) => setReason(event.target.value)}
+              placeholder="Asked us to stop using their careers copy."
+            />
+          )}
+        </Field>
+      </div>
+
+      <div className="mt-5 flex flex-wrap items-center gap-2">
+        {confirming ? (
+          <>
+            <Btn
+              variant="danger"
+              icon="shield"
+              disabled={takedown.isPending}
+              onClick={() => {
+                setConfirming(false);
+                takedown.mutate({
+                  company_id: companyId || null,
+                  url: url.trim(),
+                  domain: domain.trim(),
+                  requester: requester.trim(),
+                  reason: reason.trim(),
+                  action_now: true,
+                });
+              }}
+            >
+              Yes, purge and block re-fetching
+            </Btn>
+            <Btn variant="ghost" onClick={() => setConfirming(false)}>
+              Cancel
+            </Btn>
+          </>
+        ) : (
+          <Btn
+            variant="secondary"
+            icon="shield"
+            disabled={!targeted || takedown.isPending}
+            onClick={() => setConfirming(true)}
+          >
+            {takedown.isPending ? "Honouring…" : "Honour this request"}
+          </Btn>
+        )}
+        {!targeted && <span className="provenance">a URL or a domain is required</span>}
+      </div>
+
+      <div aria-live="polite" className="mt-4">
+        {takedown.data && (
+          <Callout
+            tone="positive"
+            icon="checkCircle"
+            title={`Honoured — ${takedown.data.sources_purged} source${
+              takedown.data.sources_purged === 1 ? "" : "s"
+            } purged.`}
+          >
+            <p className="mt-0.5">
+              {takedown.data.blocks_refetch
+                ? "Re-fetching is blocked, so the next crawl will not undo this."
+                : "Re-fetching is NOT blocked — the next crawl may restore it."}
+            </p>
+            <p className="provenance mt-1.5">
+              recorded {relativeDays(takedown.data.received_at)} · request{" "}
+              {takedown.data.id.slice(0, 8)}
+            </p>
+          </Callout>
+        )}
+        {takedown.isError && (
+          <Callout tone="contested" title="Nothing was purged.">
+            <p className="mt-0.5">The request did not save, so the SLA clock has not started.</p>
           </Callout>
         )}
       </div>

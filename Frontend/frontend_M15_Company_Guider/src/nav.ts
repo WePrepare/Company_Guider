@@ -18,5 +18,27 @@ export function globalSections(): RailSection[] {
   return [
     { to: "/", label: "Home", icon: "compass" },
     { to: "/companies", label: "Companies", icon: "building" },
+    { to: "/me", label: "Your reports", icon: "send" },
+  ];
+}
+
+/**
+ * The rail for the two staff screens.
+ *
+ * Separate from `globalSections` rather than appended to it, because these are
+ * a different job: `/review` decides what every student reads and `/ops` is
+ * about upstream health. A student never sees either, and a reviewer working a
+ * queue should not have to hunt for the queue among a student's sections.
+ *
+ * `lib/staff.ts` gates them — and is explicit that a localStorage flag hides an
+ * affordance rather than closing a hole. The write endpoints behind these
+ * screens are what actually need authenticating.
+ */
+export function staffSections(): RailSection[] {
+  return [
+    { to: "/review", label: "Review queue", icon: "scales" },
+    { to: "/ops", label: "Upstream health", icon: "layers" },
+    { to: "/companies", label: "Companies", icon: "building" },
+    { to: "/", label: "Home", icon: "compass" },
   ];
 }

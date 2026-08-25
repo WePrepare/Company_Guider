@@ -20,9 +20,12 @@ import { CompanyPageView } from "./components/CompanyPageView";
 import { CompanySearchPage } from "./components/CompanySearchPage";
 import { ExperiencesPage } from "./components/ExperiencesPage";
 import { HomePage } from "./components/HomePage";
+import { MySubmissionsPage } from "./components/MySubmissionsPage";
+import { OpsPage } from "./components/OpsPage";
 import { OfficialSourcesPage } from "./components/OfficialSourcesPage";
 import { PrepPage } from "./components/PrepPage";
 import { QuestionsPage } from "./components/QuestionsPage";
+import { ReviewPage } from "./components/ReviewPage";
 import { SubmissionFormPage } from "./components/SubmissionFormPage";
 
 export const m15Routes = (
@@ -35,5 +38,17 @@ export const m15Routes = (
     <Route path="/companies/:companyId/experiences" element={<ExperiencesPage />} />
     <Route path="/companies/:companyId/submit" element={<SubmissionFormPage />} />
     <Route path="/companies/:companyId/sources" element={<OfficialSourcesPage />} />
+
+    {/* What this browser contributed, and how to take it back (§7, EC-15.13). */}
+    <Route path="/me" element={<MySubmissionsPage />} />
+
+    {/*
+      The two staff screens. Routed for everyone and gated INSIDE the component
+      rather than hidden from the router, so the address a reviewer bookmarks
+      keeps working and a student who lands on one gets a sentence explaining
+      what it is instead of a 404 that implies they mistyped.
+    */}
+    <Route path="/review" element={<ReviewPage />} />
+    <Route path="/ops" element={<OpsPage />} />
   </Route>
 );

@@ -11,6 +11,12 @@ import type {
   ClaimReport,
   Company,
   CompanyPage,
+  DependencyStatus,
+  DriveVariant,
+  ModelCall,
+  StoredSubmission,
+  Takedown,
+  TakedownIn,
   ExperienceSubmissionIn,
   FetchLogRow,
   HandoffResponse,
@@ -50,7 +56,20 @@ export const m15Keys = {
   official: (id: string) => ["m15", "official", id] as const,
   fetchLog: (domain: string) => ["m15", "fetch-log", domain] as const,
   handoff: (id: string, kind: string) => ["m15", "handoff", id, kind] as const,
+  variants: (id: string) => ["m15", "variants", id] as const,
+  mine: (candidateId: string) => ["m15", "submissions", "mine", candidateId] as const,
+  queue: () => ["m15", "submissions", "queue"] as const,
+  claimReports: (includeReviewed: boolean) =>
+    ["m15", "claim-reports", includeReviewed] as const,
+  deps: () => ["m15", "deps"] as const,
+  modelCalls: (limit: number) => ["m15", "model-calls", limit] as const,
 };
+
+/**
+ * `api` has get/post/del; DELETE here needs no body and returns 204, which
+ * core's `del` already handles. Declared next to the others so the four verbs
+ * this module uses are visible in one place.
+ */
 
 export function useCompanySearch(q: string) {
   return useQuery({
@@ -195,6 +214,234 @@ export function useMarkHelpful(companyId: string) {
       }),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["m15", "page", companyId] });
+    },
+  });
+}
+
+/* ------------------------------------------------------------------ */
+/*  What the student gave, and taking it back                          */
+/* ------------------------------------------------------------------ */
+
+/**
+ * The submissions this browser has contributed.
+ *
+ * The backend's own docblock puts it best: *"The corpus asks students to give
+ * before it gives back, so it owes them a view of what they gave — and a
+ * deletion they can find without support."* Both endpoints have existed since
+ * the module was written; neither had a caller, so the debt was owed and never
+ * paid.
+ */
+export function useMySubmissions(candidateId: string | undefined) {
+  return useQuery({
+    queryKey: m15Keys.mine(candidateId ?? ""),
+    enabled: Boolean(candidateId),
+    queryFn: () =>
+      api.get<StoredSubmission[]>(
+        `/v1/submissions/mine?candidate_id=${encodeURIComponent(candidateId!)}`,
+      ),
+  });
+}
+
+/**
+ * Withdraw a submission.
+ *
+ * A SOFT delete on the server, and the difference matters enough to say on the
+ * screen: the row is retained, but every claim it supported is re-verified
+ * without it, so a fact that rested on two reports can drop from confirmed back
+ * to reported (EC-15.13). Withdrawing is not "undo" — it changes what other
+ * students see.
+ */
+export function useDeleteSubmission(candidateId: string | undefined) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (submissionId: string) => api.del<void>(`/v1/submissions/${submissionId}`),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: m15Keys.mine(candidateId ?? "") });
+      // Any company page cached in this session may now show different
+      // verification states, so none of them can be trusted.
+      qc.invalidateQueries({ queryKey: ["m15", "page"] });
+    },
+  });
+}
+
+/* ------------------------------------------------------------------ */
+/*  The reviewer surface                                               */
+/* ------------------------------------------------------------------ */
+
+/**
+ * Submissions held for a human decision (§6.7).
+ *
+ * This is the endpoint behind the sentence the submission form shows a student
+ * when their report is flagged — "a person will read this one first" — and the
+ * one behind "a person will look at this" in the report-a-claim dialog. Both
+ * strings shipped while this had no caller anywhere in the app, which made them
+ * promises the product could not keep.
+ */
+export function useReviewQueue(enabled = true) {
+  return useQuery({
+    queryKey: m15Keys.queue(),
+    enabled,
+    queryFn: () => api.get<StoredSubmission[]>("/v1/submissions/queue"),
+  });
+}
+
+export function useReviewSubmission() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      submissionId,
+      accepted,
+      note,
+    }: {
+      submissionId: string;
+      accepted: boolean;
+      note: string;
+    }) =>
+      api.post<StoredSubmission | null>(`/v1/submissions/${submissionId}/review`, {
+        accepted,
+        note,
+      }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: m15Keys.queue() });
+      // Rejecting withdraws the evidence and re-verifies every claim it
+      // supported, so cached pages are stale by definition.
+      qc.invalidateQueries({ queryKey: ["m15", "page"] });
+    },
+  });
+}
+
+/**
+ * Reported claims awaiting a decision (FR-15.14).
+ *
+ * `include_reviewed` exists so a reviewer can audit what was already decided,
+ * which is the difference between a queue and a log.
+ */
+export function useClaimReports(includeReviewed = false, enabled = true) {
+  return useQuery({
+    queryKey: m15Keys.claimReports(includeReviewed),
+    enabled,
+    queryFn: () =>
+      api.get<ClaimReport[]>(`/v1/admin/claim-reports?include_reviewed=${includeReviewed}`),
+  });
+}
+
+/**
+ * Close a report.
+ *
+ * Upholding marks the claim CONTESTED, never deleted — the page then shows
+ * both accounts with their counts, which is what §6.4 does with every
+ * disagreement. Removal is the takedown path and a different decision, so the
+ * UI must not offer them as two flavours of the same button.
+ */
+export function useResolveClaimReport() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      reportId,
+      upheld,
+      resolution,
+      reviewedBy,
+    }: {
+      reportId: string;
+      upheld: boolean;
+      resolution: string;
+      reviewedBy: string;
+    }) =>
+      api.post<ClaimReport>(`/v1/admin/claim-reports/${reportId}/resolve`, {
+        upheld,
+        resolution,
+        reviewed_by: reviewedBy,
+      }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["m15", "claim-reports"] });
+      qc.invalidateQueries({ queryKey: ["m15", "page"] });
+    },
+  });
+}
+
+/* ------------------------------------------------------------------ */
+/*  Drive variants, and operations                                     */
+/* ------------------------------------------------------------------ */
+
+/**
+ * TCS NQT and TCS Digital are different drives at the same company.
+ *
+ * §3.2.2 calls the identity chain Company -> DriveVariant -> Drive the one
+ * modelling mistake that is not cheaply undoable, and the backend has carried
+ * variants since the first commit. The UI never showed them, so a student
+ * reading "the process" had no way to know which drive it described.
+ */
+export function useDriveVariants(companyId: string | undefined) {
+  return useQuery({
+    queryKey: m15Keys.variants(companyId ?? ""),
+    enabled: Boolean(companyId),
+    queryFn: () => api.get<DriveVariant[]>(`/v1/companies/${companyId}/variants`),
+  });
+}
+
+/** Force a reassemble. The page is cached; this is how a curator sees a fix. */
+export function useRefreshPage(companyId: string | undefined) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: () => api.post<CompanyPage>(`/v1/companies/${companyId}/page/refresh`, {}),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["m15", "page", companyId] }),
+  });
+}
+
+/**
+ * Upstream module health.
+ *
+ * The company page already carries `degraded`, which is what a STUDENT needs —
+ * the name of the feature that is off, in words. This is the other half: which
+ * module, which URL, checked when. It belongs on an ops screen and nowhere near
+ * a student.
+ */
+export function useDeps(enabled = true) {
+  return useQuery({
+    queryKey: m15Keys.deps(),
+    enabled,
+    queryFn: () => api.get<DependencyStatus[]>("/v1/deps"),
+    refetchInterval: 30_000,
+  });
+}
+
+/**
+ * What generation has cost, per call (§11).
+ *
+ * The module generates exactly one thing a student reads — the talking-point
+ * angle — and Rule 3 says every number can be traced to a thing they said or
+ * did. This is the other half of that: what the model was asked, what it cost,
+ * and whether the prompt cache is still working. `cached_in` is the field that
+ * matters, because a cache that stops working fails silently by design of the
+ * API and the only symptom is the bill.
+ */
+export function useModelCalls(limit = 50, enabled = true) {
+  return useQuery({
+    queryKey: m15Keys.modelCalls(limit),
+    enabled,
+    queryFn: () => api.get<ModelCall[]>(`/v1/admin/model-calls?limit=${limit}`),
+  });
+}
+
+/**
+ * Record a correction or removal request (§6.8).
+ *
+ * The spec publishes a seven-day SLA, and the backend stores the request, the
+ * action and the gap between them precisely so the promise is queryable rather
+ * than asserted. It had no UI, which meant the only way to honour a company's
+ * removal request was to POST it by hand.
+ *
+ * `blocks_refetch` is the part that makes it real: deleting the rows alone
+ * would be undone by the next nightly crawl.
+ */
+export function useCreateTakedown() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (payload: TakedownIn) => api.post<Takedown>("/v1/admin/takedown", payload),
+    onSuccess: () => {
+      // Purging sources changes what the page can say.
+      qc.invalidateQueries({ queryKey: ["m15", "page"] });
+      qc.invalidateQueries({ queryKey: ["m15", "fetch-log"] });
     },
   });
 }

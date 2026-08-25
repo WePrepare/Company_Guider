@@ -37,7 +37,7 @@ import {
   DependencyAlert,
   relativeDays,
 } from "@ai/core";
-import { useCompanyPage } from "../api";
+import { useCompanyPage, useDriveVariants } from "../api";
 import { isStaff } from "../lib/staff";
 import { BLOCK_TITLE, ROUND_LABEL, type CompanyPage, type RenderedClaim, type RoundKind } from "../types";
 import { Icon } from "../ui/Icon";
@@ -124,6 +124,15 @@ function roundCount(page: CompanyPage): number | null {
 export function CompanyPageView() {
   const { companyId } = useParams<{ companyId: string }>();
   const { data, isLoading, error, refetch } = useCompanyPage(companyId, localCandidateId());
+  /*
+    §3.2.2 calls Company -> DriveVariant -> Drive the one modelling mistake that
+    is not cheaply undoable, and the backend has carried variants since the
+    first commit. `GET /companies/{id}/variants` had no caller, so a student
+    reading "the process" had no way to know WHICH drive it described — and at
+    a company that runs two, that is the difference between preparing for the
+    right interview and the wrong one.
+  */
+  const variants = useDriveVariants(companyId);
 
   if (isLoading || error || !data) {
     return (
@@ -172,6 +181,35 @@ export function CompanyPageView() {
           </Link>
         </p>
       </header>
+
+      {/*
+        Shown only when there is more than one. A single variant is just "the
+        drive" and naming it would be noise; two or more is a fact the student
+        has to act on, because the round format below belongs to one of them.
+      */}
+      {(variants.data?.length ?? 0) > 1 && (
+        <div className="mt-5">
+          <Callout tone="warn" icon="scales" title="This company runs more than one drive.">
+            <p className="mt-0.5">
+              The reports below are pooled across all of them, so check the round format against
+              the one you are sitting.
+            </p>
+            <ul className="mt-2.5 flex flex-wrap gap-1.5">
+              {variants.data!.map((variant) => (
+                <li key={variant.id}>
+                  <Pill tone="strong" icon="building">
+                    {variant.name}
+                    {variant.role_archetype && ` · ${variant.role_archetype}`}
+                    {variant.typical_package_lpa != null &&
+                      ` · ${variant.typical_package_lpa} LPA`}
+                    {variant.bond_months != null && ` · ${variant.bond_months}-month bond`}
+                  </Pill>
+                </li>
+              ))}
+            </ul>
+          </Callout>
+        </div>
+      )}
 
       {/* Above the fold on purpose: if part of this page is switched off, the
           student learns that before reading the rest, rather than meeting a

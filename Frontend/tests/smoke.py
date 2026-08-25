@@ -66,7 +66,19 @@ ROUTES = [
     ("sources", f"/companies/{COMPANY}/sources"),
     ("handoff", f"/mock?company={COMPANY}"),
     ("module stub", "/m07"),
+    ("built elsewhere", "/resume"),
+    ("my reports", "/me"),
+    ("review (student)", "/review"),
+    ("ops (student)", "/ops"),
     ("404", "/definitely-not-a-page"),
+]
+
+# The two staff screens, which render a "this is for staff" explainer without
+# the flag and the real thing with it. Both must be clean either way — a screen
+# that only staff can see is still a screen a student can reach by URL.
+STAFF_ROUTES = [
+    ("review (staff)", "/review?staff=1"),
+    ("ops (staff)", "/ops?staff=1"),
 ]
 
 # Emoji, dingbats, and the specific strays that were in use.
@@ -134,6 +146,35 @@ def main() -> int:
                 check(False, f"{name:12} loads", str(exc).splitlines()[0][:90])
             finally:
                 ctx.close()
+
+        print("\nthe staff screens\n")
+        for name, path in STAFF_ROUTES:
+            errors = []
+            ctx = browser.new_context(viewport={"width": 1366, "height": 900})
+            page = ctx.new_page()
+            page.on(
+                "console",
+                lambda m, e=errors: e.append(m.text) if m.type == "error" else None,
+            )
+            page.on("pageerror", lambda exc, e=errors: e.append(str(exc)))
+            try:
+                # `?staff=1` sets the flag and then the flag persists, so the
+                # first load arms it and the reload is the one under test.
+                page.goto(BASE + path, wait_until="networkidle", timeout=30000)
+                page.reload(wait_until="networkidle", timeout=30000)
+                page.wait_for_timeout(600)
+                heading = page.locator("h1").first.inner_text(timeout=5000)
+                check(
+                    "for staff" not in heading,
+                    f"{name:16} shows the real screen",
+                    heading[:44],
+                )
+                check(not errors, f"{name:16} no console errors", "; ".join(errors[:2]))
+            except Exception as exc:  # noqa: BLE001
+                check(False, f"{name:16} loads", str(exc).splitlines()[0][:90])
+            finally:
+                ctx.close()
+
 
         print("\nthe type system is not a bluff\n")
         ctx = browser.new_context(viewport={"width": 1366, "height": 900})

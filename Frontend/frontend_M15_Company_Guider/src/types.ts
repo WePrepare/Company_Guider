@@ -230,6 +230,110 @@ export interface ExperienceSubmissionIn {
   };
 }
 
+/**
+ * A submission row as the API stores it.
+ *
+ * `RenderedExperience` is the PUBLIC projection — anonymised, with the
+ * candidate id stripped when the student asked for that. This is the raw row,
+ * and it is only ever fetched by two screens: the student looking at their own
+ * contributions, and a reviewer working the queue. Keeping the two types
+ * separate is what stops a reviewer-only field leaking onto a public page by
+ * an autocomplete.
+ */
+export interface StoredSubmission {
+  id: string;
+  candidate_id: string;
+  company_id: string;
+  drive_variant_id: string | null;
+  drive_id: string | null;
+  drive_date: string;
+  campus: string;
+  anonymous: boolean;
+  outcome: Outcome;
+  package_offered_lpa: number | null;
+  narrative: string | null;
+  tip: string | null;
+  helpful_count: number;
+  verification_plausible: boolean;
+  verification_duplicate_of: string | null;
+  verification_consistency: number;
+  verification_flags: string[];
+  verification_reviewed_by_human: boolean;
+  submitted_at: string;
+  deleted_at: string | null;
+}
+
+/** TCS NQT and TCS Digital are DIFFERENT drives at the same company. */
+export interface DriveVariant {
+  id: string;
+  company_id: string;
+  name: string;
+  role_archetype: string;
+  typical_package_lpa: number | null;
+  typical_locations: string[];
+  bond_months: number | null;
+}
+
+/**
+ * One language-model call, its tokens and its bill (§11).
+ *
+ * `cached_in` earns its place: a prompt cache that stops working fails
+ * SILENTLY, by design of the API, so the only symptom is the money. A budget
+ * you cannot measure is a wish.
+ */
+export interface ModelCall {
+  id: string;
+  job: string;
+  model: string;
+  company_id: string | null;
+  ok: boolean;
+  reason: string;
+  tokens_in: number;
+  tokens_out: number;
+  cached_in: number;
+  cache_write: number;
+  cost_inr: number;
+  latency_ms: number;
+  created_at: string;
+}
+
+/** A correction or removal request, and when it was honoured (§6.8). */
+export interface Takedown {
+  id: string;
+  company_id: string | null;
+  url: string;
+  domain: string;
+  requester: string;
+  reason: string;
+  received_at: string;
+  actioned_at: string | null;
+  sources_purged: number;
+  blocks_refetch: boolean;
+}
+
+export interface TakedownIn {
+  company_id?: string | null;
+  url?: string;
+  domain?: string;
+  requester?: string;
+  reason?: string;
+  /** Purge immediately rather than queueing for the next review. */
+  action_now?: boolean;
+}
+
+/** Upstream module health, for the ops screen. */
+export interface DependencyStatus {
+  module_id: string;
+  name: string;
+  available: boolean;
+  required: boolean;
+  reason: string;
+  on_missing: string;
+  base_url: string;
+  checked_at: string;
+  detail: string;
+}
+
 /** FR-15.14 — why a student says a fact is wrong. */
 export type ReportReason =
   | "outdated"

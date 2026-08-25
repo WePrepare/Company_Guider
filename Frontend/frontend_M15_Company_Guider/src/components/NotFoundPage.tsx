@@ -44,11 +44,22 @@ export function ModuleStubPage({ id }: { id: string }) {
   // placeholder that renders `undefined.name` is a worse failure than a 404.
   if (!module) return <NotFoundPage />;
 
+  /*
+    Two different truths, and conflating them is a lie in one direction or the
+    other. `live` means the module has a real UI; this app simply is not the
+    place it is mounted. Telling a student "not built yet" about a module they
+    could be using right now is the same class of error as the registry that
+    used to say it.
+  */
+  const built = module.live;
+  // PORTS.txt: frontend is 5200 + module number.
+  const port = 5200 + module.num;
+
   return (
     <AppShell sections={globalSections()}>
       <header>
         <p className="rule-label">
-          {module.id} · phase {module.phase}
+          {module.id} · {built ? "built" : `phase ${module.phase}`}
         </p>
         <h1 className="mt-2 flex items-center gap-3 text-title font-semibold text-ink">
           <Icon name={moduleIcon(module.id)} size={26} className="text-ink-faint" />
@@ -58,13 +69,33 @@ export function ModuleStubPage({ id }: { id: string }) {
       </header>
 
       <div className="mt-8">
-        <Callout tone="note" icon="layers" title="This module is specified, not built.">
-          <p className="mt-1">
-            It has a written specification, a reserved port and a repository waiting for it. What
-            it does not have is a screen. An honest placeholder beats a broken one — you now know
-            the product is incomplete rather than failing.
-          </p>
-        </Callout>
+        {built ? (
+          <Callout
+            tone="positive"
+            icon="checkCircle"
+            title="This module is built — it just is not mounted here."
+          >
+            <p className="mt-1">
+              You are running <strong className="font-medium text-ink">M15 on its own</strong>,
+              and a module only mounts its own routes. {module.id} runs inside the platform shell
+              on <strong className="font-medium text-ink">:5173</strong>, where every built module
+              is one origin, or standalone on{" "}
+              <strong className="font-medium text-ink">:{port}</strong>.
+            </p>
+            <p className="provenance mt-2">
+              this is the same handoff the practice CTAs make — naming the module rather than
+              rendering a dead end
+            </p>
+          </Callout>
+        ) : (
+          <Callout tone="note" icon="layers" title="This module is specified, not built.">
+            <p className="mt-1">
+              It has a written specification, a reserved port and a repository waiting for it.
+              What it does not have is a screen. An honest placeholder beats a broken one — you
+              now know the product is incomplete rather than failing.
+            </p>
+          </Callout>
+        )}
       </div>
 
       <Panel className="mt-6 divide-y divide-hairline">
@@ -73,6 +104,7 @@ export function ModuleStubPage({ id }: { id: string }) {
             ["Module", `${module.id} — ${module.name}`],
             ["Build phase", module.phase],
             ["Owner", module.owner],
+            [built ? "Runs on" : "Reserved port", built ? `:${port} · in the shell at ${module.path}` : `:${port}`],
             ["Specification", `plan_in_depth/${module.id}_*.md`],
           ] as const
         ).map(([label, value]) => (

@@ -25,7 +25,7 @@ import { createRoot } from "react-dom/client";
 import { BrowserRouter, Route, Routes } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
-import { PLANNED_MODULES } from "@ai/core";
+import { MODULES } from "@ai/core";
 
 import { HandoffPage } from "./components/HandoffPage";
 import { ModuleStubPage, NotFoundPage } from "./components/NotFoundPage";
@@ -57,21 +57,28 @@ createRoot(document.getElementById("root")!).render(
           <Route path="/plan" element={<HandoffPage />} />
 
           {/*
-            `/m01` … `/m19`, generated from core's registry rather than typed
-            out, so adding a module to the registry gives it a placeholder for
-            free and a `live: true` flag removes the placeholder the moment that
-            module mounts a real route.
+            Every module except this one, so a link from the home page always
+            lands somewhere that explains itself.
+
+            It used to generate routes for PLANNED_MODULES only, which was
+            right while M15 was the sole live module and wrong the moment core
+            0.7.1 corrected the registry: M01, M02 and M13 became `live`, their
+            paths became the SHELL's (/resume, /jd, /score), and standalone M15
+            has no route for any of them — so the home page linked three
+            working modules straight into a 404 reading "there is nothing at
+            this address", which is both false and the exact silent-misdirection
+            this file deleted a catch-all redirect to avoid.
+
+            `ModuleStubPage` tells the two cases apart: not built yet, versus
+            built and running somewhere this app is not.
 
             Not `path="/:moduleId"` with a lookup inside: React Router ranks a
             static segment above a dynamic one, so it would have worked — and it
             would also have claimed every other single-segment address in the
-            app for a component whose job is to talk about modules. And not
-            `path="/m:moduleNum"`, which is what this was first written as and
-            which React Router rejects outright: a dynamic segment has to be a
-            WHOLE path segment, so `m` followed by `:moduleNum` is an invalid
-            route rather than a prefix match.
+            app. And not `path="/m:moduleNum"`, which React Router rejects
+            outright: a dynamic segment has to be a WHOLE path segment.
           */}
-          {PLANNED_MODULES.map((module) => (
+          {MODULES.filter((module) => module.id !== "M15").map((module) => (
             <Route
               key={module.id}
               path={module.path}
