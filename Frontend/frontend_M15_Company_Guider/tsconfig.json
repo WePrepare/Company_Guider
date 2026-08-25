@@ -1,11 +1,42 @@
 {
+  // ── Why there are no `paths` here any more ────────────────────────────────
+  //
+  // This config used to carry:
+  //
+  //     "baseUrl": "..",
+  //     "paths": {
+  //       "@ai/core": ["./core/src/index.ts"],
+  //       "@ai/core/styles.css": ["./core/src/styles.css"]
+  //     },
+  //     "include": ["src", "../core/src"]
+  //
+  // pointing at `Frontend/core/`, which has never existed on disk. `@ai/core`
+  // is a versioned git dependency — `github:MNEMOS-PREP/Platform_Core#v0.7.0`
+  // in package.json — and it is installed into `node_modules` like anything
+  // else.
+  //
+  // The reason nobody noticed is the worst part: TypeScript falls back to
+  // normal module resolution when a mapped path does not resolve, so this
+  // config worked, and it worked for the WRONG reason. It would have kept
+  // working right up until somebody created a `Frontend/core/` for any reason
+  // at all — vendoring, a scratch copy, a half-finished refactor — at which
+  // point the mapping would silently win over the installed package and the
+  // editor would typecheck against one version of core while Vite built
+  // against another. That failure reads as "TypeScript is wrong", and it is
+  // very hard to find.
+  //
+  // So: no mapping. `moduleResolution: "bundler"` reads `@ai/core`'s package
+  // exports and lands on `node_modules/@ai/core/src/index.ts`, which is the
+  // file Vite loads too. One resolution, one answer.
+  //
+  // The `styles.css` mapping went with it, and was never used by anything —
+  // that import is a CSS `@import` inside `src/ui/theme.css`, resolved by
+  // Tailwind and Vite. TypeScript never sees it.
   "extends": "../tsconfig.base.json",
-  "compilerOptions": {
-    "baseUrl": "..",
-    "paths": {
-      "@ai/core": ["./core/src/index.ts"],
-      "@ai/core/styles.css": ["./core/src/styles.css"]
-    }
-  },
-  "include": ["src", "../core/src"]
+
+  // Explicit, and it has to be. `include` is not merged across `extends` — a
+  // child that omits it inherits the base's `frontend_*/src`, which resolves
+  // relative to `Frontend/` and would pull every sibling workspace into this
+  // package's program.
+  "include": ["src"]
 }
