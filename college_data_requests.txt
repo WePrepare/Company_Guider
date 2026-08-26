@@ -1,0 +1,821 @@
+===============================================================================
+ WHAT TO REQUEST FROM THE COLLEGE
+ AI Interviewer / MNEMOS-PREP  ·  compiled 2026-08-23
+ Companion to dataset_required.txt - this is the subset of those 45 datasets
+ that has to come from the institution, organised by WHO YOU ASK.
+===============================================================================
+
+
+-------------------------------------------------------------------------------
+ PART 0 - READ THIS BEFORE YOU ASK ANYONE FOR ANYTHING
+-------------------------------------------------------------------------------
+
+Five different people own this data and they are not interchangeable. The
+placement officer cannot approve an ethics application; the ethics committee
+cannot hand you drive records; your guide cannot consent on behalf of seniors.
+Walking into one office with all 26 asks is how you get a polite "send me an
+email" and then nothing.
+
+Four rules that decide whether you get the data:
+
+  RULE 1 - SPLIT THE PLACEMENT-CELL ASK IN TWO. THIS IS THE BIG ONE.
+      The cell's records contain student names, roll numbers and outcomes.
+      Asking for all of it at once turns a 10-minute favour into a data-
+      protection decision that goes up to the HoD and stalls for a month.
+
+      TIER 1 (easy yes, no names)  : drive-level records - company, date,
+          rounds, eligibility, package, questions. NO student columns.
+          This is ~80% of the value and it needs no MoU, only permission.
+      TIER 2 (needs the MoU)       : student-level outcomes - who sat which
+          drive, which stage they reached, the result.
+
+      Ask Tier 1 first. Build the cohort dashboard. Show it to them. THEN
+      ask for Tier 2, when you are someone who has already delivered
+      something instead of someone who wants something.
+
+  RULE 2 - SPECIFY THE FORMAT OR YOU WILL GET A PDF.
+      Every request below states the exact file format and column names. If
+      you ask for "the drive records" you will receive a 40-page PDF export
+      or a scanned printout, and re-keying it is two weeks of your life.
+      Send the column header line in the email. Offer to do the export
+      yourself from their system if that is easier for them - it usually is.
+
+  RULE 3 - LEAD WITH WHAT THEY GET, NOT WITH WHAT YOU NEED.
+      A placement cell's actual job is: know who is at risk, know what the
+      batch is weak at, know which students to pull in this week. You have
+      a module (M19) that does exactly that. That is the trade. See PART 3 -
+      do not go into the first meeting without it.
+
+  RULE 3b - STATE THE REAL PURPOSE, NOT A SMALLER-SOUNDING ONE.
+      The instinct is to write "this will be used solely for analysis and to
+      understand placement trends", because it sounds modest and harmless.
+      Do not. It is INACCURATE - the data will be rendered back to students
+      as company pages, and an anonymised subset may later be published - and
+      a permission granted for "analysis" does not cover either of those.
+      Six months from now the officer may have changed, and the new one will
+      read what was actually agreed.
+      It also underplays the ask into something with no benefit to them,
+      which removes their reason to say yes.
+      The honest version costs nothing and pre-opens the next door:
+        "The data will be used to build and evaluate the platform, and to
+         present drive information back to students within the college as
+         sourced, dated company pages. If we later wish to publish any
+         anonymised subset as part of an academic paper, we will seek your
+         written permission separately at that time."
+
+  RULE 4 - GET THE BASELINE IN WRITING IN MONTH 1, NOT MONTH 10.
+      The prior batch's placement rate, mean package and offers-per-student
+      is the single most important dependency for the year-end story, and it
+      is the one people forget until they are writing the results chapter.
+      M19's spec flags this explicitly. It is item 5 below and it is one
+      email.
+
+WHAT NOT TO ASK FOR - asking damages the relationship and you do not need it:
+  x  Student names, roll numbers or phone numbers in bulk. You need stable
+     pseudonyms, nothing more. Say so explicitly - it makes every other ask
+     easier to approve.
+  x  CGPA / internal marks. Not used by any module. It is a large privacy
+     ask that buys nothing and it will poison the rest of the conversation.
+  x  Anything about students who have not consented.
+  x  The cell's internal notes or assessments about individual students.
+  x  Recordings of real company interviews. Almost certainly under NDA with
+     the recruiter, and it is the fastest way to get the whole project
+     refused.
+
+
+LEGEND
+  WHO       who signs off
+  ASK       the words to actually use
+  FORMAT    what to request, precisely
+  VOLUME    how much
+  EFFORT    how hard it is for THEM - the real predictor of whether you get it
+  NEEDS     MoU / consent / ethics clearance / nothing
+  FEEDS     which dataset in dataset_required.txt this becomes
+
+
+-------------------------------------------------------------------------------
+ PART 1 - THE REQUESTS  (26 items)
+-------------------------------------------------------------------------------
+
+=== A. PLACEMENT CELL - TIER 1  (items 1-8) ================================
+    No student names in any of these. No MoU required, only permission.
+    This is one meeting. Bring PART 3 with you.
+
+
+ 1. HISTORICAL DRIVE ARCHIVE                            [THE SINGLE BIGGEST WIN]
+    WHO       Placement Officer / Training & Placement Cell head
+    ASK       "Do you keep a record of past campus drives - which company
+              came, when, how many rounds, what the eligibility was? We can
+              turn that into a company page every junior can read before a
+              drive, instead of them relying on WhatsApp forwards."
+    FORMAT    ONE CSV. Send them this exact header line:
+
+                company,drive_date,campus,rounds,eligibility,package_lpa,questions
+
+              - `rounds` and `questions` are PIPE-separated inside the cell:
+                    Online Test|Technical 1|Technical 2|HR
+              - `drive_date` as YYYY-MM-DD
+              - `package_lpa` a plain number, blank if unknown
+              - One row per drive. Multiple rows for one drive is fine -
+                the loader treats one drive as one source regardless.
+              - NO student columns. Say this out loud; it is why this is easy.
+    VOLUME    Whatever exists. Realistically 3-5 years, 100-400 drives.
+    EFFORT    Low-to-medium. Usually already in Excel, just messy.
+    NEEDS     Permission only. No MoU, no ethics clearance.
+    FEEDS     Dataset 34 (placement-cell archive) - and through it, the
+              process half of every company page, plus M02, M05, M06, M10.
+    WHY IT    This is the cold-start answer. Official company sources fill
+    MATTERS   the "what the company does" half of the page on day one. This
+              fills the "what actually happens in the room" half, which is
+              the half a student three days out actually opens the page for.
+              Without it the product launches empty.
+    TIP       Offer to clean the spreadsheet yourself. "Send it however it
+              is, we will do the formatting" converts a maybe into a yes.
+              Unknown company names are skipped and reported, never invented
+              - so a messy file is safe to load.
+
+ 2. PAST JOB DESCRIPTIONS
+    WHO       Placement Officer
+    ASK       "The JD text or PDF the companies sent for each drive."
+    FORMAT    Original PDFs / DOCs / pasted text. One file per role, named
+              company_role_year. Raw is fine - do NOT ask them to retype.
+    VOLUME    60 real JDs minimum. 25 of those get hand-annotated by you into
+              the golden set.
+    EFFORT    Low. Usually sitting in an email folder or a shared drive.
+    NEEDS     Permission. Check whether any carry a confidentiality footer -
+              if so, use them internally for testing and do not redistribute.
+    FEEDS     Dataset 23 (golden + real JDs). AC-2.3 requirement extraction
+              F1 >= 0.85 is measured on these.
+    NOTE      Ask in WEEK 1. M02's spec assumes these arrive in week 1 and
+              the whole coverage planner is untestable without them.
+
+ 3. THE COMPANY LIST THAT ACTUALLY VISITS
+    WHO       Placement Officer
+    ASK       "Which companies have recruited from this campus in the last
+              three years, and which are expected this season?"
+    FORMAT    Plain list, or a column in item 1. Just names.
+    VOLUME    Typically 60-120 for a campus like this.
+    EFFORT    Trivial. Five minutes.
+    NEEDS     Nothing.
+    FEEDS     Validates dataset 15 (the 66-company allowlist, already built)
+              and dataset 37 (company topic tags).
+    WHY       Our 66-company allowlist was hand-curated from the general
+              Indian campus recruiting set. This tells us which of the 66 are
+              real for THIS campus, and which companies we are missing
+              entirely. Cheapest correction available.
+
+ 4. ELIGIBILITY CRITERIA AND CUTOFFS PER COMPANY
+    WHO       Placement Officer
+    ASK       "The eligibility rules each company applied - CGPA cutoff,
+              backlog policy, branch restrictions, and the aptitude sectional
+              cutoffs if you have them."
+    FORMAT    Can ride inside item 1's `eligibility` column as free text, or
+              a separate two-column CSV: company, eligibility_text.
+    VOLUME    One per company per year.
+    EFFORT    Low.
+    NEEDS     Nothing. These are announced publicly to students anyway.
+    FEEDS     Dataset 34, plus M10's aptitude sectional cutoffs and M15's
+              eligibility block.
+    NOTE      Cutoffs are the most-requested fact on a company page and the
+              one students currently get most wrong.
+
+ 5. PRIOR BATCH BASELINE STATISTICS            [ASK IN MONTH 1, NOT MONTH 10]
+    WHO       Placement Officer
+    ASK       "For the batch before our pilot - the overall placement rate,
+              mean package, and offers per student. Aggregate numbers only."
+    FORMAT    Three numbers in an email. That is the whole ask.
+    VOLUME    One row per prior batch. Two prior batches is better.
+    EFFORT    Trivial.
+    NEEDS     Nothing - these are aggregate and usually already published.
+    FEEDS     The before/after story in M19 and the year-end results chapter.
+    WHY NOW   M19's spec calls this "the single most important dependency for
+              the year-end story" and says get it in writing in Month 1. If
+              you collect it in Month 10 you have no baseline, and "students
+              who used our tool did well" means nothing without it. It is one
+              email and people forget it every single time.
+
+ 6. PERMISSION TO REACH STUDENTS AFTER A DRIVE          [THE ACQUISITION LOOP]
+    WHO       Placement Officer
+    ASK       "After each drive, can the cell include one line in the routine
+              follow-up asking students to log what happened? It is a
+              three-minute form, anonymous by default, and it unlocks the
+              prep pack for their juniors."
+    FORMAT    Not data - it is a CHANNEL. What you want is the cell's
+              endorsement in whatever message they already send post-drive.
+    VOLUME    Ongoing, every drive.
+    EFFORT    Low for them, transformative for you.
+    NEEDS     Permission. Consent is handled inside the form itself.
+    FEEDS     Dataset 33 (D4 experience corpus, target 400 submissions) -
+              which in turn feeds 15% of the calibrated item bank.
+    WHY IT    A standalone data-collection drive gets ~4% completion and
+    MATTERS   dies. The same form nudged by the placement cell as part of the
+              normal post-drive routine is the difference between a corpus
+              that bootstraps and one that never does. Every week this is not
+              running is a week of drives whose data is gone permanently.
+
+ 7. A CHANNEL TO RECENT GRADUATES                     [ONE-TIME, HIGH VALUE]
+    WHO       Placement Officer or the Alumni Cell
+    ASK       "A one-time message to the last two graduated batches asking
+              them to log the drives they sat. Ten minutes of their time,
+              and it seeds the corpus for the juniors."
+    FORMAT    A channel again, not data. An email blast or the alumni
+              WhatsApp group.
+    VOLUME    One push. Expect 5-15% response - that is 30-100 submissions
+              from a single message.
+    EFFORT    Low.
+    NEEDS     Permission.
+    FEEDS     Dataset 33. This is the fastest way to get the corpus off zero
+              without waiting a full placement season.
+
+ 8. PRE-PLACEMENT TALK DECKS AND RECRUITER BRIEFS
+    WHO       Placement Officer
+    ASK       "The PPT decks or briefing notes companies share before a
+              drive."
+    FORMAT    Whatever they have. PDFs, slides.
+    VOLUME    Opportunistic - however many exist.
+    EFFORT    Trivial.
+    NEEDS     Check for confidentiality markings; treat as internal-only if
+              marked.
+    FEEDS     Dataset 34 and M15's process block. These decks often state the
+              round structure and selection criteria explicitly, which is
+              exactly the fact students most want and most often get wrong.
+
+
+=== B. PLACEMENT CELL - TIER 2  (item 9) ==================================
+    Student-level. Needs the MoU. Ask AFTER you have delivered the dashboard.
+
+
+ 9. OUTCOME LABELS FOR THE PILOT COHORT                       [THE MOAT]
+    WHO       Placement Officer + HoD signature on the MoU
+    ASK       "For students who consent and take part in the pilot: which
+              drives they sat, the furthest stage they reached, and the
+              result. Linked by a pseudonym we supply, not by name or roll
+              number."
+    FORMAT    CSV: pseudonym_id, company, drive_date, stage_reached, result
+              `stage_reached`  : one of  not_shortlisted | ot | tech1 | tech2
+                                        | hr | offer
+              `result`         : selected | rejected | withdrew | pending
+              WE supply the pseudonym list. They join on it. Names never move.
+    VOLUME    >= 200 labelled records. Phase-4 gate wants >= 70% of pilot
+              participants who actually sat a drive.
+    EFFORT    Medium. It is a join against their own records.
+    NEEDS     SIGNED MoU + individual student consent + ethics clearance.
+    FEEDS     Dataset 21 (D5 outcome labels).
+    WHY MOAT  Every competitor can clone every feature in this platform. None
+              of them can show that their readiness score predicts what
+              actually happened at a real drive. This is the smallest dataset
+              in the entire project and by far the most valuable - it is what
+              turns "we built an interview simulator" into "we built one that
+              predicts outcomes at rho >= 0.4". Without it, Claim 5 and the
+              Phase-4 gate both fail and the year-end story has no ending.
+    TIP       Do not lead with this. It is the second conversation, after the
+              cohort dashboard exists and they have used it.
+
+
+=== C. ETHICS COMMITTEE / IRB  (items 10-12) ==============================
+    Not data. This is the gate on ten of the datasets and it has been the
+    stated critical path since Month 1 without being filed. Do this first.
+
+
+10. THE APPLICATION PROCESS ITSELF
+    WHO       Institutional Ethics Committee secretary, or your guide, or the
+              Dean of Research
+    ASK       "Who chairs the institute ethics committee, how often does it
+              meet, what is the application format, and what is the typical
+              turnaround?"
+    FORMAT    A form, a meeting date, a checklist.
+    EFFORT    Trivial for them. This is a five-minute conversation.
+    WHY FIRST You cannot plan a quarter around a clearance whose calendar you
+              do not know. If the committee meets quarterly and you find that
+              out in Month 6, the pilot is dead. Ask this WEEK 1 even if the
+              application is not written.
+
+11. ETHICS CLEARANCE FOR HUMAN-SUBJECT DATA COLLECTION       [BLOCKS 10 SETS]
+    WHO       Institutional Ethics Committee
+    ASK       Formal application covering: recorded practice interviews
+              (audio + video), rubric annotation by student raters, resume
+              and repository collection, and release of an anonymised subset
+              as a public research dataset.
+    FORMAT    Their form + your protocol + the consent language (item 12) +
+              the anonymisation plan.
+    EFFORT    High for you, medium for them.
+    BLOCKS    Datasets 17, 20, 21, 22, 24, 26, 27, 28, 31, 32 - every piece
+              of human ground truth in the project, including the entire
+              headline research claim.
+    WHAT TO   Be specific about four things, because vagueness is what gets
+    INCLUDE   applications sent back:
+                - itemised consent per purpose (practice / institutional
+                  reporting / research release / media retention), never one
+                  blanket checkbox
+                - video defaults to feature-extraction-only, no frame storage
+                - revocation triggers deletion within 30 days AND exclusion
+                  from future dataset builds
+                - PII scrubbing plus voice de-identification before any
+                  release, with manual review of a sample
+              All four are already designed in the project - see
+              dataset_required.txt items 43-45. You are describing an
+              existing design, not inventing one, which makes this faster to
+              write than it looks.
+
+12. REVIEW OF THE CONSENT LANGUAGE
+    WHO       Ethics committee, plus the legal or administrative office if
+              the institute has one
+    ASK       "Can someone review our consent text before we put it in front
+              of students?"
+    FORMAT    Your drafted consent text, versioned.
+    NOW       Drafted, NOT reviewed. That is the current status and it is a
+              blocker on release, not just on collection.
+    WHY       A dataset collected under consent language that was never
+              reviewed cannot be released, and finding that out after
+              collection means the collection was wasted. Review costs a
+              week now and saves the whole corpus later.
+
+
+=== D. DEPARTMENT AND FACULTY  (items 13-18) ==============================
+    Cheap, fast, and two of these unblock work that is stalled right now.
+
+
+13. A FACULTY REVIEWER FOR THE CONCEPT ONTOLOGY        [SIX HOURS, UNBLOCKS A GATE]
+    WHO       One subject faculty member per domain - DSA, OS, DBMS, CN, OOP
+    ASK       "Would you walk through our concept prerequisite graph once,
+              edge by edge, and tell us where the ordering is wrong? There is
+              a browser for it - roughly six hours total."
+    FORMAT    Sign-off on the ontology file. Flips `reviewed: false` to true
+              with a name and a date.
+    VOLUME    120 concepts, ~6 hours of one person's time.
+    EFFORT    Low.
+    FEEDS     Dataset 1. Gates AC-4.9 and therefore Phase-1 exit.
+    WHY       Every mastery estimate, every bottleneck diagnosis and every
+              study plan in the platform walks these prerequisite edges. If
+              an edge points the wrong way, the bottleneck query silently
+              inverts and nobody notices. This is the single cheapest
+              unblocking action available in the whole project and it has
+              not happened.
+
+14. OFFICIAL SYLLABI
+    WHO       Department office / academic section
+    ASK       "The current syllabus documents for DSA, OS, DBMS, CN and OOP,
+              and for the AI/ML electives."
+    FORMAT    PDF or DOC. Whatever the official version is.
+    VOLUME    5-8 documents.
+    EFFORT    Trivial.
+    FEEDS     Dataset 1's growth from 120 to 450 concepts, and dataset 12's
+              ML scope.
+    NOTE      The current 120-concept ontology was already built partly from
+              these. Getting the official current versions matters because
+              the ontology must match what students are actually taught -
+              a concept graph that disagrees with the syllabus produces
+              study plans students cannot act on.
+
+15. SUBJECT-FACULTY REVIEW OF THE RUBRIC ANCHORS
+    WHO       Subject faculty, ideally whoever has interview-panel experience
+    ASK       "Read these scoring anchors and tell us whether you could
+              separate two students using them."
+    FORMAT    Review notes on the rubric YAML.
+    VOLUME    6 rubrics, ~2 hours each.
+    FEEDS     Dataset 4.
+    THE TEST  If a faculty member cannot decide between two levels by
+              pointing at something a candidate SAID, the anchor is wrong and
+              must be rewritten. Do not resolve it by asking raters to try
+              harder. Faculty are the right people to catch this because they
+              have graded vivas.
+
+16. PERMISSION AND A MECHANISM TO RECRUIT RATERS
+    WHO       HoD / your guide
+    ASK       "We need 5-6 students or TAs to score answers against a rubric.
+              Can that be credited, or paid from the project budget?"
+    VOLUME    5-6 raters. Roughly 160 rater-hours for study #1 (400 answers
+              x 3 raters x ~8 min).
+    EFFORT    Low, but it needs an actual decision about credit or payment.
+    FEEDS     Datasets 17, 18, 20, 32.
+    NOTE      Ask for 5-6, not 3. Three student raters cannot absorb 160+
+              hours alongside coursework, and an under-resourced rater pool
+              is the most common way a calibration study quietly dies.
+              Raters get paid or credited AND named in the acknowledgements.
+
+17. ADVISOR SIGN-OFF ON THE TUTORIAL-CORPUS LICENCE POSTURE
+    WHO       Project guide
+    ASK       "We want to build MinHash signatures from ~2,000 public
+              tutorial repositories to detect copied code. We store
+              signatures, never source. Is that acceptable for research use
+              and for anything we publish?"
+    FORMAT    A written note in the project record.
+    FEEDS     Dataset 35.
+    NOTE      Flagged as an open question in M03's own spec. Storing
+              signatures instead of source is what makes it defensible, but
+              get the position recorded before shipping rather than after.
+
+18. COMPUTE, HOSTING AND STORAGE
+    WHO       Department / lab in-charge / IT
+    ASK       "A machine we can leave running for the pilot, and storage for
+              consented audio and video."
+    VOLUME    Modest. The pilot is ~100 students, not a cluster job.
+    NOTE      Storage has a compliance dimension, not just a capacity one -
+              consented media needs encryption at rest, access logging on
+              individual-record reads, and a real deletion path for the
+              30-day revocation rule. Raise those requirements in the same
+              conversation; retrofitting them later is much worse.
+
+
+=== E. SENIORS, ALUMNI AND STUDENTS  (items 19-25) ========================
+    Individual consent, not institutional permission. Cheap, and most of it
+    can start the moment ethics clearance lands - some of it before.
+
+
+19. REAL RESUMES
+    WHO       Seniors and classmates, individually
+    ASK       "Can we use your resume to test our parser? It is not judged or
+              scored - we need to know our extraction survives real
+              formatting. Anonymised, and you can withdraw it any time."
+    FORMAT    Original PDF or DOCX. The ORIGINAL FILE, not a printout or a
+              screenshot - layout is exactly what is being tested.
+    VOLUME    100 real. 30 of those you hand-annotate into the golden set.
+    EFFORT    Trivial for each person. It is a file attachment.
+    NEEDS     Written consent (lightweight form, still required).
+    FEEDS     Dataset 22. AC-1.3 section segmentation F1 >= 0.90 runs on the
+              golden set in CI.
+    GET THE   Deliberately collect the awkward ones: two-column layouts,
+    HARD ONES Canva exports, tables, scanned PDFs, one-page and three-page.
+              A clean sample of 100 well-formatted resumes is worth less than
+              40 messy ones, because the messy ones are what the parser will
+              actually meet.
+    DO NOT    THE PLACEMENT CELL ALMOST CERTAINLY HAS RESUMES ON FILE, and if
+    TAKE      you ask for 100 resumes they may simply send you a folder.
+    THESE     DECLINE IT. Those resumes were collected so students could be
+    FROM THE  placed, not so your parser could be tested, and no student
+    CELL      agreed to the second use. Accepting them is a purpose-limitation
+              breach under DPDP and it is a bad answer to a question the
+              ethics committee WILL ask - "the placement office gave them to
+              us" is far weaker than "students provided them individually
+              with written consent".
+              Ask the cell to FORWARD A REQUEST to interested seniors
+              instead. Slower, and declining data you were offered is a
+              strong signal in the meeting.
+
+20. GITHUB REPOSITORIES
+    WHO       Seniors, individually
+    ASK       "Can we point our analyser at one of your project repos? It
+              looks at commit history to estimate authorship. Nothing is
+              published, and we will show you what it found."
+    FORMAT    Repo URL + written consent. For 10 of them, also ask the
+              student directly how much of it they wrote - that is your
+              ground truth.
+    VOLUME    30 repos: real projects, tutorial clones, group projects,
+              notebook-only, forks, squashed history. Include one large
+              repo with datasets in it to exercise the 500 MB cap.
+    NEEDS     Consent.
+    FEEDS     Dataset 24.
+    NOTE      Span matters more than count. Thirty repos that are all clean
+              solo projects tests nothing - the module exists to tell a real
+              project apart from a tutorial clone, so both must be present.
+
+21. POST-DRIVE EXPERIENCE SUBMISSIONS
+    WHO       Students, via the form - endorsed by the cell (item 6)
+    ASK       The form asks it, you do not
+    FORMAT    Structured fields: rounds, questions asked, outcome, package,
+              a free-text "what surprised you?", and four OPTIONAL 1-5
+              ratings (interviewer behaviour, mentorship, work-life,
+              overall). Anonymous by default.
+    VOLUME    >= 400 submissions.
+    NEEDS     Consent inside the form. No MoU.
+    FEEDS     Dataset 33.
+    CONSTRAINT THREE MINUTES, HARD. A 15-minute form gets ~4% completion and
+              the corpus never bootstraps. The four optional Likert rows are
+              worth an entire sentiment-analysis subsystem for the price of a
+              GROUP BY - keep them, keep them skippable, never block on them.
+
+22. PILOT COHORT PARTICIPANTS                              [THE BIG COMMITMENT]
+    WHO       Students, with the cell's and the department's endorsement
+    ASK       "Use the platform for a few practice sessions before the
+              placement season. Free, your data is yours, and your placement
+              officer sees your readiness summary - we will tell you exactly
+              what they see."
+    VOLUME    80-100 students, ~7 sessions each.
+              (Phase-3 exit only demands >= 60 x >= 2. Ask for more - see
+              the note below.)
+    NEEDS     Ethics clearance + individual consent.
+    FEEDS     Datasets 19, 20, 21, 26, 27.
+    WHY MORE  60 students x 2 sessions x ~20 items = 2,400 item responses.
+    SESSIONS  The response matrix needs ~8,000. Raising sessions per student
+              from 2 to ~7 closes that gap and is far cheaper than tripling
+              the cohort - and repeat sessions are the ONLY thing that makes
+              the longitudinal claims possible at all. A student who used it
+              once tells you nothing about whether they improved.
+    DISCLOSE  Students must be told the placement cell can see their
+              readiness summary, and exactly which fields. A surveillance
+              surprise is a trust catastrophe; disclosed monitoring by an
+              office whose job is to help them is normal and fine.
+
+23. VOICE RECORDINGS FOR THE SPEECH CORPORA
+    WHO       Pilot participants - this falls out of item 22
+    ASK       Nothing extra, if consent covers it
+    FORMAT    Session audio, already being captured.
+    VOLUME    2,000 labelled utterance endings + ~4 hours of filler-labelled
+              Indian-English speech + 2 hours held out.
+    NEEDS     Media consent.
+    FEEDS     Datasets 26 and 27.
+    FREE DATA Ship the "It misheard me" flag first. One tap by a student
+              flags the turn and hands you a labelled ASR/endpointing failure
+              at zero marginal cost. Build the flag before you plan the
+              corpus - the feature IS the annotation pipeline.
+    WHY OURS  Public disfluency corpora are American English. A filler
+              detector tuned on the wrong accent and filler distribution
+              systematically penalises exactly the students it exists to
+              help, which is a fairness problem, not just an accuracy one.
+
+24. A WHITEBOARD SESSION FOR HAND-DRAWN DIAGRAMS
+    WHO       Classmates - genuinely one afternoon
+    ASK       "Draw a system design on the whiteboard, we photograph it."
+    FORMAT    Photos + you hand-transcribe the correct typed graph as ground
+              truth.
+    VOLUME    25 photos.
+    EFFORT    Trivial. Half a day including transcription.
+    FEEDS     Dataset 25.
+    NOTE      Vary the handwriting, the lighting and the angle deliberately.
+              A set of 25 neat photos of neat diagrams measures nothing.
+
+25. L1-DIVERSE SPEAKERS FOR THE FAIRNESS CORPUS
+    WHO       Students across 5 different first-language backgrounds
+    ASK       "Record the same kind of answer, so we can check our coach
+              treats every accent the same."
+    FORMAT    Audio + transcript + L1 label + an independent content-quality
+              rating so the content is MATCHED across groups.
+    VOLUME    30 answers across 5 L1 backgrounds.
+    NEEDS     Ethics clearance + consent.
+    FEEDS     Dataset 31. This is a HARD GATE, not a nice-to-have.
+    WHY       This is the dataset that proves M17 coaches structure and
+              intelligibility rather than accent. On a multilingual Indian
+              campus that distinction is the entire ethical position of the
+              module, and without this corpus it is an assertion rather than
+              a checkable claim.
+
+
+=== F. IT AND ADMINISTRATION  (item 26) ===================================
+
+
+26. A PSEUDONYM MECHANISM AND A COMMUNICATION CHANNEL
+    WHO       IT / academic section
+    ASK       "A stable identifier per student that is not the roll number,
+              and a way to reach consented participants."
+    FORMAT    You generate the pseudonyms; you need the cell or IT to hold
+              the single mapping, not you. That separation is the point.
+    NEEDS     Named in the MoU.
+    FEEDS     Datasets 21, 43, 45.
+    WHY       If you never hold the name-to-pseudonym mapping, most of the
+              privacy surface disappears and every other request gets easier
+              to approve. Say this explicitly in the first meeting - "we do
+              not want the names" is a sentence that changes how the whole
+              conversation goes.
+
+
+-------------------------------------------------------------------------------
+ PART 2 - WHAT YOU OFFER IN RETURN
+-------------------------------------------------------------------------------
+
+Do not walk into the first meeting with a list of asks and nothing on the
+other side of the table. You have four things worth more to a placement cell
+than the data costs them.
+
+  1. THE COHORT READINESS DASHBOARD  (M19)
+     Their actual job is knowing who is at risk, what the batch is weak at,
+     and which students to pull into a session this week. That is precisely
+     what M19's placement-cell view renders: cohort readiness, a weak-area
+     heatmap that doubles as curriculum feedback, and an at-risk list SORTED
+     BY ACTIONABILITY rather than by score, framed as support. Offer this
+     first and offer it by name.
+
+  2. CURRICULUM FEEDBACK
+     "What the batch is weak at" is a finding the department wants and
+     currently has no instrument for. It is aggregate, non-sensitive, and it
+     makes the HoD an ally rather than an approver.
+
+  3. THE COMPANY PAGES FOR THEIR JUNIORS
+     They currently answer the same questions every season by hand. A
+     provenance-backed company page that says where every fact came from and
+     when saves them that, and it makes their archive useful instead of
+     dormant.
+
+  4. AN ACCESS LOG THEY CAN POINT AT
+     M19 logs every individual-record access with a stated reason, visible to
+     the student. This protects the CELL as much as the student - it turns
+     "why were you looking at my file" into a question with an answer.
+     Mention it; it is a day of work and it is what makes institutional
+     access feel like support rather than surveillance.
+
+  AND ONE THING TO SAY OUT LOUD, EARLY:
+     "We do not want student names." It is true, it is unusual, and it
+     reframes the entire conversation from a privacy negotiation into a
+     technical one.
+
+
+-------------------------------------------------------------------------------
+ PART 3 - WHAT THE MoU MUST SAY
+-------------------------------------------------------------------------------
+
+Tier 2 (item 9) and the pilot need a signed agreement. Get these points in it
+the first time; reopening an MoU costs a month.
+
+   1. WHAT DATA MOVES, exactly - by column name, not by description.
+   2. THE DIRECTION OF THE JOIN - we supply pseudonyms, they join on their
+      side, names never leave their office.
+   3. WHAT THE CELL SEES ABOUT AN INDIVIDUAL, enumerated:
+        YES : readiness, weak areas, engagement, integrity band + appeal
+              status
+        NO  : transcripts, audio, communication coaching, counselor
+              diagnoses
+      M19's spec leaves this as an open question to confirm with the cell in
+      Month 8 - close it in the MoU instead.
+   4. RESEARCH RELEASE is a SEPARATE, SPECIFIC permission. Institutional
+      reporting does not imply dataset publication.
+   5. RETENTION AND DELETION - 30-day deletion on revocation, and exclusion
+      from future dataset builds. That means the build pipeline reads the
+      live consent ledger, not a static export. Say so.
+   6. THE BASELINE STATISTICS (item 5) are included, in writing.
+   7. WHO OWNS THE DASHBOARD after the project ends. Answer this before they
+      ask it.
+   8. NAMED CONTACTS on both sides, and a grievance route for students.
+   9. AN EXIT CLAUSE - what happens to the data if the project stops.
+
+
+-------------------------------------------------------------------------------
+ PART 4 - THE SEQUENCE
+-------------------------------------------------------------------------------
+
+  WEEK 1   - ONE EMAIL, THREE QUESTIONS
+             Ethics committee: who chairs it, when does it meet, what is the
+             form, what is the turnaround.                        [item 10]
+             This costs five minutes and it sets your entire calendar. Do it
+             before anything else, including before writing the application.
+
+  WEEK 1   - ONE EMAIL TO THE PLACEMENT CELL
+             Ask for a 20-minute meeting. Do not attach the ask list.
+
+  WEEK 2   - MEETING 1 WITH THE PLACEMENT CELL
+             Lead with PART 2. Then request Tier 1 only: items 1, 2, 3, 4, 5.
+             Leave with a date for the export, not a promise.
+             Mention item 6 (the post-drive nudge) as the natural next step,
+             but do not push for it in the same meeting.
+
+  WEEK 2   - DEPARTMENT, IN PARALLEL
+             Items 13 (ontology review) and 14 (syllabi). Both are small,
+             both are fast, and 13 unblocks a Phase-1 gate that is sitting
+             stalled right now.
+
+  WEEK 2-4 - WRITE AND FILE THE ETHICS APPLICATION           [items 11, 12]
+             In parallel with everything above. Nothing human-subject starts
+             until this clears, so every week of delay is a week off the end.
+
+  WEEK 3-4 - SENIORS, INFORMALLY
+             Items 19 and 20 - resumes and repos. Lightweight consent, no
+             ethics clearance needed for internal testing, and they cost your
+             seniors thirty seconds each.
+
+  WEEK 4-6 - LOAD THE ARCHIVE, BUILD THE DASHBOARD
+             Turn item 1 into live company pages and a cohort view. This is
+             what buys the second conversation.
+
+  WEEK 6-8 - MEETING 2 WITH THE PLACEMENT CELL
+             SHOW THEM THE DASHBOARD RUNNING ON THEIR OWN DATA. Then, and
+             only then, open items 6, 7 and 9, and start the MoU.
+
+  ON CLEARANCE - Recruit raters [16], run the 30-item gold agreement check,
+             begin calibration study #1 [item 22 cohort, 400 answers on one
+             round type]. Collect delivery ratings in the SAME session -
+             one study, three datasets.
+
+  THROUGHOUT - The moment the submission form exists, ship it. Every drive
+             that happens without it is data that is gone permanently.
+
+
+-------------------------------------------------------------------------------
+ PART 5 - EMAIL TEMPLATES
+-------------------------------------------------------------------------------
+
+--- To the ethics committee secretary (send this week) -----------------------
+
+  Subject: Ethics committee process - final year project, CSE(AI)
+
+  Respected Sir/Madam,
+
+  I am working on my final-year project, an interview-preparation platform
+  that will involve recorded practice sessions with student volunteers and
+  the release of an anonymised research dataset. Before I prepare the
+  application, could you tell me:
+
+    1. the application format the committee expects,
+    2. when the committee next meets, and
+    3. the usual turnaround.
+
+  Happy to come by rather than take up email time.
+
+  Thank you,
+  <name>, <roll>, <department>
+
+
+--- To the placement officer (meeting request) -------------------------------
+
+  Subject: 20 minutes - a cohort readiness view for the placement cell
+
+  Respected Sir/Madam,
+
+  I am building an interview-preparation platform as my final-year project.
+  One part of it produces exactly the view I think your office would find
+  useful: batch readiness before a drive, what the batch is collectively
+  weak at, and a shortlist of students worth pulling into a session that
+  week.
+
+  I would like to show it to you and ask whether the cell's past drive
+  records could help make it accurate. To be clear at the outset - I am not
+  asking for student names or marks, only drive-level information: which
+  company, when, how many rounds, what the eligibility was.
+
+  Could I have 20 minutes at your convenience?
+
+  Thank you,
+  <name>, <roll>, <department>
+
+
+--- Follow-up with the exact format (send after they agree) ------------------
+
+  Subject: Re: drive records - the format, and an offer to do the cleanup
+
+  Thank you for agreeing to share the drive records.
+
+  The simplest format is one CSV with this header:
+
+  company,drive_date,campus,rounds,eligibility,package_lpa,questions
+
+  where `rounds` and `questions` hold multiple values separated by the pipe
+  character, like:  Online Test|Technical 1|Technical 2|HR
+
+  If it is easier, please send the file exactly as it already exists in
+  whatever form - Excel, multiple sheets, anything - and I will do the
+  formatting and send back the cleaned version for your records too.
+
+  No student names, roll numbers or marks are needed.
+
+  Thank you,
+  <name>
+
+
+-------------------------------------------------------------------------------
+ PART 6 - SUMMARY
+-------------------------------------------------------------------------------
+
+  #   REQUEST                          WHO             NEEDS      EFFORT  WEEK
+  --- -------------------------------- --------------- ---------- ------- ----
+   1  Historical drive archive         Placement cell  permission  med     2
+   2  Past job descriptions            Placement cell  permission  low     2
+   3  Company list that visits         Placement cell  nothing     triv    2
+   4  Eligibility criteria + cutoffs   Placement cell  nothing     low     2
+   5  Prior batch baseline stats       Placement cell  nothing     triv    2
+   6  Post-drive nudge to students     Placement cell  permission  low     6
+   7  One-time alumni push             Placement/alum  permission  low     6
+   8  Pre-placement talk decks         Placement cell  check NDA   triv    2
+   9  Outcome labels (pilot cohort)    Cell + HoD      MoU+ethics  med     8+
+  10  Ethics committee process         Ethics cttee    nothing     triv    1
+  11  Ethics clearance                 Ethics cttee    application high    2-4
+  12  Consent language review          Ethics/legal    nothing     low     2-4
+  13  Faculty ontology review          Subject faculty nothing     low     2
+  14  Official syllabi                 Dept office     nothing     triv    2
+  15  Faculty rubric anchor review     Subject faculty nothing     low     3
+  16  Rater recruitment + credit       HoD / guide     decision    low     on clr
+  17  Tutorial-corpus licence note     Guide           nothing     triv    2
+  18  Compute, hosting, storage        Dept / IT       nothing     med     4
+  19  Real resumes (100)               Seniors         consent     triv    3
+  20  GitHub repositories (30)         Seniors         consent     triv    3
+  21  Post-drive submissions (400)     Students        form consent low    ongo
+  22  Pilot cohort (80-100 x ~7)       Students        ethics      high    on clr
+  23  Voice recordings                 Pilot cohort    media conse free    on clr
+  24  Whiteboard diagram photos (25)   Classmates      consent     triv    3
+  25  L1-diverse fairness corpus       Students        ethics      low     on clr
+  26  Pseudonym mechanism + channel    IT / academic   MoU         low     8
+
+  NEEDS NOTHING BUT AN EMAIL   : 8 of 26   (3, 5, 10, 12, 13, 14, 15, 17)
+  NEEDS ONLY PERMISSION        : 6 of 26
+  NEEDS INDIVIDUAL CONSENT     : 5 of 26
+  NEEDS ETHICS CLEARANCE       : 5 of 26
+  NEEDS A SIGNED MoU           : 2 of 26
+
+
+-------------------------------------------------------------------------------
+ IF YOU ONLY DO FOUR THINGS THIS WEEK
+-------------------------------------------------------------------------------
+
+   1. Email the ethics committee and ask when it meets.            [10]
+      Five minutes. It sets the calendar for ten datasets.
+
+   2. Email the placement cell and ask for 20 minutes.        [1-5, 8]
+      Lead with the dashboard. Ask for drive-level data only.
+
+   3. Ask one faculty member for six hours on the ontology.        [13]
+      It unblocks a Phase-1 gate that is stalled right now.
+
+   4. Ask for the prior batch's placement rate, mean package and   [5]
+      offers per student - in writing, today.
+      It is one line in an email, and without it the year-end
+      before/after story has no "before".
+
+===============================================================================
+ END
+===============================================================================
