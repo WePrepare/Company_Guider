@@ -1,5 +1,10 @@
 # M15 — TODO · Company Guider
 
+
+> **Completion: 92%** — 22 of 26 functional requirements met, 4 partially. Every requirement has shipped code and the module is the most complete on the platform by build evidence. Four requirements carry no test — drive variants, ratings aggregation, claim reports and preparation coverage. Everything above runs on a seeded demo set rather than real placement-cell data.
+>
+> _Method: `(met + ½ × partial) ÷ total`, audited against shipped code, 2026-08-28. One measure applied the same way to all nineteen modules so they compare; it counts requirements, not screens or gates._
+
 Running list for **M15 Company Guider**.
 Spec: [M15_Company_Guider.md](M15_Company_Guider.md)
 
@@ -78,7 +83,17 @@ entirely, and it does not touch the provenance contract.
 
 | | |
 |---|---|
-| Status | **Not started.** No TODO has been worked through for this module yet. |
+| Status | **Built, and audited against the spec on 2026-08-28.** |
+| Backend tests passing | **260** |
+| Release gates (`-m gate`) | **35** — the most of any module |
+| Route decorators | **30** |
+| Frontend | **12 screens** |
+| FR coverage | **22 of 26 met, 4 partially** — see the completion line above |
+
+*This row said "Not started" until 2026-08-28, written before the module was
+and left standing after 260 tests, 30 routes and 12 screens had landed. It is
+the exact failure the header warns about: the next session reads the file,
+believes it, and re-plans work that is done.*
 | Spec | Written — see the link above |
 
 _Fill this in when work on M15 begins: tests passing, gates, FR coverage,
