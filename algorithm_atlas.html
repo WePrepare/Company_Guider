@@ -1,0 +1,994 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Algorithm Atlas — MNEMOS</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Spectral:ital,wght@0,400;0,500;0,600;0,700;1,400;1,500&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600&display=swap">
+
+<style>
+  :root {
+    --paper: #F1F3F5;
+    --surface: #FBFBFA;
+    --ink: #1A2233;
+    --ink-soft: #52596B;
+    --ink-faint: #8890A0;
+    --accent: #A8671F;
+    --accent-ink: #7A4B16;
+    --accent-soft: #F3E4C8;
+    --rule: #3E5C6B;
+    --rule-soft: #C8D2D6;
+    --border: #D9DDE0;
+    --shadow: 0 1px 2px rgba(26,34,51,0.06);
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --paper: #14181D;
+      --surface: #1B2027;
+      --ink: #E7E4DC;
+      --ink-soft: #A7ADB8;
+      --ink-faint: #6B7280;
+      --accent: #E3AD57;
+      --accent-ink: #F0C273;
+      --accent-soft: rgba(227,173,87,0.14);
+      --rule: #6FA0B3;
+      --rule-soft: #2B3944;
+      --border: #2B323C;
+      --shadow: 0 1px 2px rgba(0,0,0,0.35);
+    }
+  }
+
+  :root[data-theme="dark"] {
+    --paper: #14181D;
+    --surface: #1B2027;
+    --ink: #E7E4DC;
+    --ink-soft: #A7ADB8;
+    --ink-faint: #6B7280;
+    --accent: #E3AD57;
+    --accent-ink: #F0C273;
+    --accent-soft: rgba(227,173,87,0.14);
+    --rule: #6FA0B3;
+    --rule-soft: #2B3944;
+    --border: #2B323C;
+    --shadow: 0 1px 2px rgba(0,0,0,0.35);
+  }
+
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+
+  body {
+    margin: 0;
+    background: var(--paper);
+    color: var(--ink);
+    font-family: "IBM Plex Sans", system-ui, sans-serif;
+    line-height: 1.6;
+    font-size: 16px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    * { animation-duration: 0.001ms !important; transition-duration: 0.001ms !important; }
+  }
+
+  a { color: inherit; }
+  a:focus-visible, button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+  .mono { font-family: "IBM Plex Mono", ui-monospace, monospace; }
+
+  /* ---------- masthead ---------- */
+
+  .masthead {
+    border-bottom: 1px solid var(--border);
+    padding: 2.6rem 1.5rem 2rem;
+    display: flex;
+    justify-content: center;
+  }
+
+  .masthead-inner {
+    width: 100%;
+    max-width: 82rem;
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 2rem;
+    flex-wrap: wrap;
+  }
+
+  .kicker {
+    font-family: "IBM Plex Mono", monospace;
+    font-size: 0.72rem;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--rule);
+    margin: 0 0 0.6rem;
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+  }
+
+  .kicker svg { width: 1.1rem; height: 1.1rem; flex: none; }
+
+  h1.title {
+    font-family: "Spectral", Georgia, serif;
+    font-weight: 600;
+    font-size: clamp(2rem, 4vw, 2.9rem);
+    line-height: 1.08;
+    margin: 0 0 0.5rem;
+    text-wrap: balance;
+    color: var(--ink);
+  }
+
+  .subtitle { color: var(--ink-soft); font-size: 1.02rem; max-width: 36rem; margin: 0; }
+
+  .curve-mark { flex: none; width: 148px; height: 90px; }
+
+  /* ---------- layout ---------- */
+
+  .layout {
+    max-width: 82rem;
+    margin: 0 auto;
+    padding: 2.4rem 1.5rem 5rem;
+    display: grid;
+    grid-template-columns: 14.5rem minmax(0, 1fr);
+    gap: 3rem;
+    align-items: start;
+  }
+
+  @media (max-width: 860px) {
+    .layout { grid-template-columns: 1fr; gap: 1.5rem; }
+  }
+
+  /* ---------- index rail ---------- */
+
+  nav.rail {
+    position: sticky;
+    top: 1.5rem;
+    max-height: calc(100vh - 3rem);
+    overflow-y: auto;
+    font-family: "IBM Plex Mono", monospace;
+    font-size: 0.78rem;
+    padding-bottom: 1rem;
+  }
+
+  @media (max-width: 860px) {
+    nav.rail { position: static; max-height: none; }
+  }
+
+  .rail-label {
+    text-transform: uppercase;
+    letter-spacing: 0.12em;
+    color: var(--ink-faint);
+    font-size: 0.68rem;
+    margin: 0 0 1rem;
+  }
+
+  .rail-part {
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--rule);
+    font-size: 0.68rem;
+    margin: 1.1rem 0 0.5rem;
+    font-weight: 600;
+  }
+  .rail-part:first-of-type { margin-top: 0; }
+
+  nav.rail ol { list-style: none; margin: 0; padding: 0; }
+  nav.rail li { margin: 0 0 0.3rem; }
+
+  nav.rail a {
+    text-decoration: none;
+    display: flex;
+    gap: 0.5rem;
+    align-items: baseline;
+    color: var(--ink-soft);
+    padding: 0.1rem 0;
+  }
+  nav.rail a:hover { color: var(--accent-ink); }
+  nav.rail .num { color: var(--accent); font-weight: 600; flex: none; }
+
+  .rail-foot {
+    margin-top: 1.3rem;
+    padding-top: 1rem;
+    border-top: 1px solid var(--border);
+    color: var(--ink-faint);
+    font-size: 0.72rem;
+    line-height: 1.5;
+  }
+
+  /* ---------- intro / legend box ---------- */
+
+  .legend {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-left: 3px solid var(--rule);
+    border-radius: 3px;
+    padding: 1.3rem 1.5rem;
+    margin: 0 0 3rem;
+    box-shadow: var(--shadow);
+  }
+
+  .legend h2 { font-family: "Spectral", serif; font-size: 1.05rem; font-weight: 600; margin: 0 0 0.6rem; color: var(--rule); }
+  .legend p { margin: 0 0 0.7rem; color: var(--ink-soft); font-size: 0.96rem; }
+  .legend p:last-child { margin-bottom: 0; }
+
+  .legend-tags { display: flex; gap: 1.4rem; flex-wrap: wrap; margin-top: 0.9rem; font-size: 0.86rem; }
+  .legend-tags span.lt { display: flex; align-items: center; gap: 0.5rem; color: var(--ink-soft); }
+
+  /* ---------- tags ---------- */
+
+  .tag-row { display: flex; gap: 0.3rem; flex: none; }
+  .tag {
+    font-family: "IBM Plex Mono", monospace;
+    font-size: 0.65rem;
+    padding: 0.08rem 0.42rem;
+    border-radius: 2px;
+    border: 1px solid;
+    line-height: 1.5;
+    letter-spacing: 0.02em;
+    white-space: nowrap;
+  }
+  .tag-d { color: var(--rule); border-color: var(--rule); }
+  .tag-s { color: var(--accent-ink); border-color: var(--accent); }
+  .tag-m { color: var(--ink-faint); border-color: var(--ink-faint); border-style: dashed; }
+
+  /* ---------- part sections ---------- */
+
+  section.part { margin: 0 0 3.6rem; scroll-margin-top: 1.5rem; }
+
+  .part-head { margin: 0 0 1.7rem; }
+  .part-num {
+    font-family: "IBM Plex Mono", monospace;
+    font-size: 0.76rem;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--accent);
+  }
+  h2.part-title { font-family: "Spectral", serif; font-weight: 600; font-size: 1.9rem; margin: 0.25rem 0 0.55rem; text-wrap: balance; }
+  .part-note { color: var(--ink-soft); max-width: 44rem; font-size: 0.95rem; margin: 0; }
+
+  /* ---------- module blocks ---------- */
+
+  .module-block {
+    margin: 0 0 2.3rem;
+    padding-left: 1.4rem;
+    border-left: 2px solid var(--rule-soft);
+    scroll-margin-top: 1.5rem;
+  }
+
+  .module-eyebrow {
+    font-family: "IBM Plex Mono", monospace;
+    font-size: 0.78rem;
+    color: var(--rule);
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    margin: 0 0 1rem;
+  }
+
+  /* ---------- entries ---------- */
+
+  .entry { padding: 1.05rem 0; border-bottom: 1px dashed var(--border); }
+  .entry:last-child { border-bottom: none; }
+
+  .entry-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 1rem;
+    margin-bottom: 0.6rem;
+    flex-wrap: wrap;
+  }
+  .entry-head h4 { font-family: "Spectral", serif; font-weight: 600; font-size: 1.14rem; margin: 0; color: var(--ink); }
+
+  .formula-box {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 3px;
+    padding: 0.85rem 1.1rem;
+    margin: 0 0 0.55rem;
+    overflow-x: auto;
+    box-shadow: var(--shadow);
+  }
+  .formula-box .line {
+    font-family: "IBM Plex Mono", monospace;
+    font-size: 0.85rem;
+    white-space: pre;
+    line-height: 1.85;
+    color: var(--ink);
+  }
+  .formula-box .line + .line { border-top: 1px dashed var(--border); padding-top: 0.1rem; }
+  em.k { font-style: normal; color: var(--accent-ink); font-weight: 600; }
+
+  .vars {
+    font-family: "IBM Plex Mono", monospace;
+    font-size: 0.72rem;
+    color: var(--ink-faint);
+    margin: 0 0 0.8rem;
+  }
+
+  .wn { display: grid; grid-template-columns: 6.4rem 1fr; gap: 0.3rem 0.9rem; font-size: 0.9rem; }
+  .wn dt {
+    font-family: "IBM Plex Mono", monospace;
+    font-size: 0.66rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--accent-ink);
+    align-self: start;
+    padding-top: 0.2rem;
+  }
+  .wn dd { margin: 0; color: var(--ink-soft); }
+  .wn dd + dt { margin-top: 0.35rem; }
+
+  .part-skip {
+    font-size: 0.85rem;
+    color: var(--ink-faint);
+    margin: -0.3rem 0 1.4rem;
+    font-style: italic;
+  }
+
+  /* ---------- table variant (M12 thresholds) ---------- */
+
+  .table-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: 4px; box-shadow: var(--shadow); margin-bottom: 0.55rem; }
+  table { border-collapse: collapse; width: 100%; min-width: 32rem; background: var(--surface); font-size: 0.85rem; }
+  thead th {
+    text-align: left;
+    font-family: "IBM Plex Mono", monospace;
+    font-size: 0.66rem;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--ink-faint);
+    padding: 0.65rem 0.9rem;
+    border-bottom: 1px solid var(--border);
+    background: var(--paper);
+  }
+  tbody td { padding: 0.65rem 0.9rem; border-bottom: 1px solid var(--border); color: var(--ink-soft); font-family: "IBM Plex Mono", monospace; font-size: 0.82rem; }
+  tbody tr:last-child td { border-bottom: none; }
+
+  footer.colophon {
+    max-width: 82rem;
+    margin: 0 auto;
+    padding: 0 1.5rem 3rem;
+    color: var(--ink-faint);
+    font-size: 0.82rem;
+    border-top: 1px solid var(--border);
+    padding-top: 1.4rem;
+  }
+</style>
+</head>
+<body>
+
+<header class="masthead">
+  <div class="masthead-inner">
+    <div>
+      <p class="kicker">
+        <svg viewBox="0 0 40 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+          <path d="M1 22C6 22 8 4 14 4C20 4 20 20 26 20C32 20 33 8 39 8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+        </svg>
+        MNEMOS &middot; every formula, spelled out
+      </p>
+      <h1 class="title">The Algorithm Atlas</h1>
+      <p class="subtitle">Every named formula across all nineteen modules — what it computes, why it was chosen over the obvious alternative, and what breaks without it.</p>
+    </div>
+    <svg class="curve-mark" viewBox="0 0 148 90" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+      <line x1="4" y1="82" x2="144" y2="82" stroke="var(--rule-soft)" stroke-width="1"/>
+      <line x1="4" y1="6" x2="4" y2="82" stroke="var(--rule-soft)" stroke-width="1"/>
+      <path d="M6 78 C 40 78, 55 8, 90 8 C 110 8, 120 8, 142 8" stroke="var(--accent)" stroke-width="2" fill="none"/>
+      <circle cx="90" cy="8" r="2.6" fill="var(--accent)"/>
+    </svg>
+  </div>
+</header>
+
+<div class="layout">
+
+  <nav class="rail" aria-label="Module index">
+    <p class="rail-label">Jump to module</p>
+
+    <p class="rail-part">Part I &middot; Context</p>
+    <ol>
+      <li><a href="#m01"><span class="num">M01</span> Resume ingestion</a></li>
+      <li><a href="#m02"><span class="num">M02</span> JD parser</a></li>
+      <li><a href="#m03"><span class="num">M03</span> GitHub analyzer</a></li>
+    </ol>
+
+    <p class="rail-part">Part II &middot; Adaptive core</p>
+    <ol>
+      <li><a href="#m04"><span class="num">M04</span> Skill graph</a></li>
+      <li><a href="#m05"><span class="num">M05</span> Question intel.</a></li>
+    </ol>
+
+    <p class="rail-part">Part III &middot; Surfaces</p>
+    <ol>
+      <li><a href="#m07"><span class="num">M07</span> Live coding</a></li>
+      <li><a href="#m09"><span class="num">M09</span> ML viva</a></li>
+      <li><a href="#m10"><span class="num">M10</span> Aptitude / OA</a></li>
+      <li><a href="#m11"><span class="num">M11</span> Voice engine</a></li>
+      <li><a href="#m14"><span class="num">M14</span> GD arena</a></li>
+    </ol>
+
+    <p class="rail-part">Part IV &middot; Measurement</p>
+    <ol>
+      <li><a href="#m12"><span class="num">M12</span> Multimodal</a></li>
+      <li><a href="#m13"><span class="num">M13</span> Evaluation</a></li>
+      <li><a href="#m17"><span class="num">M17</span> Comm. coach</a></li>
+      <li><a href="#m18"><span class="num">M18</span> Integrity</a></li>
+    </ol>
+
+    <p class="rail-part">Part V &middot; Synthesis</p>
+    <ol>
+      <li><a href="#m15"><span class="num">M15</span> Company guider</a></li>
+      <li><a href="#m16"><span class="num">M16</span> Counselor</a></li>
+      <li><a href="#m19"><span class="num">M19</span> Reports</a></li>
+    </ol>
+
+    <p class="rail-foot">M06 and M08 are deterministic control flow / rule engines — no closed-form scoring to list.</p>
+  </nav>
+
+  <main>
+
+    <div class="legend">
+      <h2>How to read every entry below</h2>
+      <p>Each formula carries the same tag as the source spec, because that tag <em>is</em> the argument for why it's not "just a prompt": <strong>[D]</strong> deterministic — same input, same output, testable by assertion. <strong>[S]</strong> statistical or fitted — a real model with parameters and a validation protocol. <strong>[M]</strong> a bounded model call, always sitting behind a [D] or [S] gate that can reject it.</p>
+      <p>"Why taken" is the design rationale — the alternative that was rejected. "Necessity" is the failure mode if the formula were removed or replaced with something simpler.</p>
+      <div class="legend-tags">
+        <span class="lt"><span class="tag tag-d">D</span> rule / arithmetic / graph walk</span>
+        <span class="lt"><span class="tag tag-s">S</span> fitted model, validated</span>
+        <span class="lt"><span class="tag tag-m">M</span> model call, always gated</span>
+      </div>
+    </div>
+
+    <!-- PART I -->
+    <section class="part" id="part-i">
+      <div class="part-head">
+        <p class="part-num">Part I</p>
+        <h2 class="part-title">Context Building</h2>
+        <p class="part-note">Turning a resume, a JD, and a repo into structured, weighted, defensible claims before a single question is asked.</p>
+      </div>
+
+      <div class="module-block" id="m01">
+        <p class="module-eyebrow">M01 &middot; Resume Ingestion &amp; Claim Extraction</p>
+
+        <article class="entry">
+          <div class="entry-head"><h4>Defensibility Scoring</h4><div class="tag-row"><span class="tag tag-d">D</span></div></div>
+          <div class="formula-box">
+            <div class="line">specificity = clamp(0.30&middot;tech + 0.25&middot;quantifier + 0.20&middot;scope + 0.15&middot;method + 0.10&middot;(1&minus;genericness))</div>
+            <div class="line">verifiability = max(1.00 repo &middot; 0.70 url &middot; 0.60 publication &middot; 0.40 named_org &middot; 0.10 floor)</div>
+            <div class="line">ownership = 1.0 (I) &middot; 0.5 (we+role) &middot; 0.3 (we) &middot; 0.15 (passive)&nbsp;&nbsp;&nbsp;recency = exp(&minus;months/24)</div>
+            <div class="line">risk = prominence &middot; (1 &minus; 0.40&middot;spec &minus; 0.30&middot;verif &minus; 0.20&middot;owner &minus; 0.10&middot;recency)</div>
+          </div>
+          <dl class="wn">
+            <dt>Why taken</dt><dd>A single hand-wavy "confidence" score can't be defended in review; five named, independently checkable factors make each weight arguable on its own.</dd>
+            <dt>Necessity</dt><dd>Without the decomposition, "vague claim" and "unverifiable claim" collapse into one number, and the report can't tell a student which one to fix.</dd>
+          </dl>
+        </article>
+
+        <article class="entry">
+          <div class="entry-head"><h4>Prominence Weighting</h4><div class="tag-row"><span class="tag tag-d">D</span></div></div>
+          <div class="formula-box"><div class="line">prominence = 0.5&middot;(1&minus;vertical_pos) + 0.3&middot;section_weight + 0.2&middot;is_first_bullet</div></div>
+          <dl class="wn">
+            <dt>Why taken</dt><dd>A vague bullet on page two is a different risk than the same bullet as the interviewer's first read.</dd>
+            <dt>Necessity</dt><dd>Without it, probing budget would be spent evenly across lines regardless of whether anyone actually reads them first.</dd>
+          </dl>
+        </article>
+      </div>
+
+      <div class="module-block" id="m02">
+        <p class="module-eyebrow">M02 &middot; JD Parser &amp; Coverage Planner</p>
+
+        <article class="entry">
+          <div class="entry-head"><h4>Requirement Weighting</h4><div class="tag-row"><span class="tag tag-d">D</span></div></div>
+          <div class="formula-box">
+            <div class="line">weight = (necessity_mult &middot; position_w &middot; repetition_w &middot; emphasis_w &middot; source_w) / &Sigma;(all raw)</div>
+            <div class="line">position_w = 1 &minus; 0.4&middot;(first_mention_idx / length)&nbsp;&nbsp;&nbsp;repetition_w = min(1, 0.6+0.2&middot;(count&minus;1))</div>
+          </div>
+          <dl class="wn">
+            <dt>Why taken</dt><dd>A JD isn't a flat list — "must have Python," stated first and repeated three times, matters more than a buried nice-to-have.</dd>
+            <dt>Necessity</dt><dd>Without positional/repetition weighting, the planner spreads budget evenly across requirements the JD itself didn't treat as equal.</dd>
+          </dl>
+        </article>
+
+        <article class="entry">
+          <div class="entry-head"><h4>Gap Severity &amp; State</h4><div class="tag-row"><span class="tag tag-d">D</span></div></div>
+          <div class="formula-box">
+            <div class="line">confidence = 1 &minus; mean(SE)&nbsp;&nbsp;&nbsp;state = not_measured / weak / adequate / strong by mastery &amp; confidence bands</div>
+            <div class="line">severity = weight &middot; (1&minus;mastery) &middot; confidence_discount&nbsp;&nbsp;[not_measured &rarr; severity = weight&middot;0.6]</div>
+          </div>
+          <dl class="wn">
+            <dt>Why taken</dt><dd>"Should we probe this?" needs to combine how much the JD cares with how little is known — not raw ignorance alone.</dd>
+            <dt>Necessity</dt><dd>Without the not_measured special-case, an untested requirement would render as a confirmed weakness, breaking the platform's own fairness rule.</dd>
+          </dl>
+        </article>
+
+        <article class="entry">
+          <div class="entry-head"><h4>Coverage Budget Allocation</h4><div class="tag-row"><span class="tag tag-d">D</span></div></div>
+          <div class="formula-box"><div class="line">maximise &Sigma; severity<sub>i</sub>&middot;log(1+q<sub>i</sub>)&nbsp;&nbsp;s.t.&nbsp;&Sigma; q<sub>i</sub>&middot;time<sub>i</sub> &le; total_minutes,&nbsp; 1&le;q<sub>i</sub>&le;4</div></div>
+          <dl class="wn">
+            <dt>Why taken</dt><dd>A linear objective would dump the whole budget on the single worst gap; log(1+q) gives diminishing returns per requirement instead.</dd>
+            <dt>Necessity</dt><dd>Without the log utility, a plan stops looking human-designed and turns into nine DBMS questions in a row.</dd>
+          </dl>
+        </article>
+      </div>
+
+      <div class="module-block" id="m03">
+        <p class="module-eyebrow">M03 &middot; GitHub Analyzer &amp; Authorship Forensics</p>
+
+        <article class="entry">
+          <div class="entry-head"><h4>Contribution Range</h4><div class="tag-row"><span class="tag tag-d">D</span></div></div>
+          <div class="formula-box"><div class="line">additions_share = &Sigma;(candidate additions)/&Sigma;(all additions)&nbsp;&nbsp;&nbsp;blame_share = lines at HEAD / total&nbsp;&nbsp;&nbsp;range = min/max &plusmn;5%</div></div>
+          <dl class="wn">
+            <dt>Why taken</dt><dd>Git history rarely gives one honest "% authored" figure across merges and refactors; a range is the only defensible claim.</dd>
+            <dt>Necessity</dt><dd>Without it (and the &gt;30% disagreement fallback to "unclear"), the system would assert false precision about something as sensitive as authorship.</dd>
+          </dl>
+        </article>
+
+        <article class="entry">
+          <div class="entry-head"><h4>Decision Interest Score</h4><div class="tag-row"><span class="tag tag-d">D</span></div></div>
+          <div class="formula-box"><div class="line">interest = 0.30&middot;kind_weight + 0.25&middot;authored_confidence + 0.20&middot;centrality + 0.15&middot;(1&minus;has_comment) + 0.10&middot;resume_link</div></div>
+          <dl class="wn">
+            <dt>Why taken</dt><dd>Prioritizes decisions that are both consequential to the codebase and likely the student's own to answer for.</dd>
+            <dt>Necessity</dt><dd>Without weighting by authored_confidence, the interview could interrogate code the student merely copied.</dd>
+          </dl>
+        </article>
+      </div>
+    </section>
+
+    <!-- PART II -->
+    <section class="part" id="part-ii">
+      <div class="part-head">
+        <p class="part-num">Part II</p>
+        <h2 class="part-title">The Adaptive Core</h2>
+        <p class="part-note">Where the research contribution lives: the belief state that every other module reads from and writes to, and the engine that picks the next question.</p>
+      </div>
+
+      <div class="module-block" id="m04">
+        <p class="module-eyebrow">M04 &middot; Candidate Skill Graph &amp; Memory Core</p>
+
+        <article class="entry">
+          <div class="entry-head"><h4>IRT &mdash; GRM &middot; 2PL &middot; 3PL</h4><div class="tag-row"><span class="tag tag-s">S</span></div></div>
+          <div class="formula-box">
+            <div class="line"><span class="mono">2PL</span>&nbsp;&nbsp;P(correct|&theta;) = 1/(1+exp(&minus;<em class="k">a</em>(&theta;&minus;<em class="k">b</em>)))</div>
+            <div class="line"><span class="mono">GRM</span>&nbsp;P(X&ge;k|&theta;) = 1/(1+exp(&minus;<em class="k">a</em>(&theta;&minus;<em class="k">b</em><sub>k</sub>)))&nbsp;&rarr;&nbsp;P(X=k)=P(X&ge;k)&minus;P(X&ge;k+1)</div>
+            <div class="line">&theta;&#770; = E[&theta;|x], SE = sd[&theta;|x] on a 61-pt grid, &theta;&isin;[&minus;4.5,4.5], clamped to [&minus;4,4]</div>
+          </div>
+          <p class="vars">a=discrimination &middot; b=difficulty &middot; c=guessing &middot; X=rubric category 0..K</p>
+          <dl class="wn">
+            <dt>Why taken</dt><dd>Standard psychometric machinery for placing a graded response on a comparable latent-ability scale; GRM specifically fits rubric-scored (not binary) items.</dd>
+            <dt>Necessity</dt><dd>Collapsing a 0&ndash;4 rubric to right/wrong throws away most of the score's information and biases the fitted difficulty parameter.</dd>
+          </dl>
+        </article>
+
+        <article class="entry">
+          <div class="entry-head"><h4>Bayesian Knowledge Tracing</h4><div class="tag-row"><span class="tag tag-s">S</span></div></div>
+          <div class="formula-box">
+            <div class="line">right: P(L|obs) = P(L)(1&minus;P(S)) / [P(L)(1&minus;P(S)) + (1&minus;P(L))P(G)]</div>
+            <div class="line">wrong: P(L|obs) = P(L)P(S) / [P(L)P(S) + (1&minus;P(L))(1&minus;P(G))]&nbsp;&nbsp;&rarr;&nbsp;&nbsp;P(L) &larr; P(L|obs)+(1&minus;P(L|obs))&middot;P(T)</div>
+          </div>
+          <dl class="wn">
+            <dt>Why taken</dt><dd>A display companion, not the estimator: gives a "probability of mastery" curve that visibly climbs, which a logit score doesn't communicate.</dd>
+            <dt>Necessity</dt><dd>Without it there's no intuitive growth signal for a student — only a number that reads clearly to a psychometrician and no one else.</dd>
+          </dl>
+        </article>
+
+        <article class="entry">
+          <div class="entry-head"><h4>Asymmetric Prerequisite Propagation</h4><div class="tag-row"><span class="tag tag-d">D</span></div></div>
+          <div class="formula-box">
+            <div class="line">success &uarr;: &Delta;=damping<sup>hop</sup>&middot;strength&middot;0.15&middot;(outcome&minus;0.5)&nbsp;&rarr;&nbsp;+min(&Delta;,0.20) to prereq &theta;</div>
+            <div class="line">failure &darr;: se_factor=1+damping<sup>hop</sup>&middot;strength&middot;0.25&nbsp;&rarr;&nbsp;descendant SE widens only, &theta; unchanged</div>
+          </div>
+          <dl class="wn">
+            <dt>Why taken</dt><dd>Interviews are sparse; the prerequisite graph lets evidence about one concept inform related, untested ones for free.</dd>
+            <dt>Necessity</dt><dd>Symmetric propagation would let a single failure silently drag down concepts that were never actually tested — the asymmetry is what makes it fair.</dd>
+          </dl>
+        </article>
+
+        <article class="entry">
+          <div class="entry-head"><h4>SE Drift (Decay)</h4><div class="tag-row"><span class="tag tag-d">D</span></div></div>
+          <div class="formula-box"><div class="line">se_effective = &radic;min(se&sup2; + 0.45&sup2;&middot;(days/90), 1.5&sup2;)&nbsp;&nbsp;&nbsp;&theta; unchanged, always&nbsp;&nbsp;&nbsp;retest if se_eff&ge;0.55 or days&ge;120</div></div>
+          <dl class="wn">
+            <dt>Why taken</dt><dd>An old score shouldn't be trusted as much as a fresh one, but the student shouldn't be penalized for not practicing.</dd>
+            <dt>Necessity</dt><dd>Without decay, a "mastered" badge from six months ago is treated as permanently reliable and the system never knows to re-check it.</dd>
+          </dl>
+        </article>
+      </div>
+
+      <div class="module-block" id="m05">
+        <p class="module-eyebrow">M05 &middot; Question Intelligence (Bank &middot; IRT &middot; CAT)</p>
+
+        <article class="entry">
+          <div class="entry-head"><h4>Elo Provisional Calibration</h4><div class="tag-row"><span class="tag tag-s">S</span></div></div>
+          <div class="formula-box"><div class="line">R_item &larr; R_item + K&middot;(expected&minus;actual), K=32&rarr;16 after n=10&nbsp;&nbsp;&nbsp;b&#772; = (R_item&minus;1500)/173.7</div></div>
+          <dl class="wn">
+            <dt>Why taken</dt><dd>New items have no calibration data; Elo gives a usable difficulty location from the very first response.</dd>
+            <dt>Necessity</dt><dd>Without a cold-start estimator, information(&theta;) can't be evaluated for new items during Phase 1, which is entirely cold start.</dd>
+          </dl>
+        </article>
+
+        <article class="entry">
+          <div class="entry-head"><h4>CAT Selection Score</h4><div class="tag-row"><span class="tag tag-d">D</span><span class="tag tag-s">S</span></div></div>
+          <div class="formula-box"><div class="line">score = info(&theta;) &middot; (1+0.8&middot;coverage_gain) &middot; concept_pen &middot; recency_pen &middot; exposure_gate</div></div>
+          <dl class="wn">
+            <dt>Why taken</dt><dd>Picking purely by information ignores whether the round still owes a DBMS requirement; the coverage term makes selection behave like a checklist-tracking interviewer.</dd>
+            <dt>Necessity</dt><dd>Without it, a session could max out information on one topic and never touch a JD-required one.</dd>
+          </dl>
+        </article>
+
+        <article class="entry">
+          <div class="entry-head"><h4>Sympson&ndash;Hetter Exposure Control</h4><div class="tag-row"><span class="tag tag-s">S</span></div></div>
+          <div class="formula-box"><div class="line">administer item i with probability k<sub>i</sub>; k<sub>i</sub> updated nightly toward target max exposure 0.25</div></div>
+          <dl class="wn">
+            <dt>Why taken</dt><dd>The single most-informative item for a given &theta; would otherwise get asked to nearly everyone.</dd>
+            <dt>Necessity</dt><dd>Without it, the bank's best items burn out (leak) fastest, and CAT degrades exactly where it should be strongest.</dd>
+          </dl>
+        </article>
+
+        <article class="entry">
+          <div class="entry-head"><h4>Stopping Rule</h4><div class="tag-row"><span class="tag tag-d">D</span></div></div>
+          <div class="formula-box"><div class="line">stop a domain when SE &lt; 0.30, subject to the coverage floor</div></div>
+          <dl class="wn">
+            <dt>Why taken</dt><dd>Stopping on precision rather than a fixed question count adapts session length to actual evidence.</dd>
+            <dt>Necessity</dt><dd>Without the coverage floor overriding it, a domain could reach SE&lt;0.30 fast and never touch other required topics.</dd>
+          </dl>
+        </article>
+      </div>
+    </section>
+
+    <!-- PART III -->
+    <section class="part" id="part-iii">
+      <div class="part-head">
+        <p class="part-num">Part III</p>
+        <h2 class="part-title">Assessment Surfaces</h2>
+        <p class="part-note">Where the questions actually get asked — coding, ML vivas, aptitude, voice, and group discussion.</p>
+      </div>
+      <p class="part-skip">M06 (Mock Interview Engine) and M08 (System Design Canvas) are deterministic control flow and a ~35-rule engine respectively — no closed-form scoring formulas.</p>
+
+      <div class="module-block" id="m07">
+        <p class="module-eyebrow">M07 &middot; Live Coding Surface &amp; Auto-Judge</p>
+
+        <article class="entry">
+          <div class="entry-head"><h4>Thrash Score</h4><div class="tag-row"><span class="tag tag-d">D</span></div></div>
+          <div class="formula-box"><div class="line">thrash_score = &Sigma;(deletes on lines edited &ge;3&times;) / total_edits</div></div>
+          <dl class="wn">
+            <dt>Why taken</dt><dd>Raw edit count doesn't separate steady iteration from genuine flailing; this isolates repeated back-and-forth on the same lines.</dd>
+            <dt>Necessity</dt><dd>Without it, the coding trace has no numeric signal for "kept changing their mind," a highly diagnostic interviewer observation.</dd>
+          </dl>
+        </article>
+
+        <article class="entry">
+          <div class="entry-head"><h4>Empirical Complexity</h4><div class="tag-row"><span class="tag tag-s">S</span></div></div>
+          <div class="formula-box"><div class="line">log(t) = k&middot;log(n) + c, fit over n&isin;{100..1600}; classify only if R&sup2;&gt;0.9, else "inconclusive"</div></div>
+          <dl class="wn">
+            <dt>Why taken</dt><dd>Stated and static-AST complexity guesses can both be wrong; actually timing the code is the only ground truth available.</dd>
+            <dt>Necessity</dt><dd>Without the R&sup2; gate, noisy timing runs would get labeled with a confident complexity class the data doesn't support.</dd>
+          </dl>
+        </article>
+
+        <article class="entry">
+          <div class="entry-head"><h4>Narration Alignment</h4><div class="tag-row"><span class="tag tag-s">S</span></div></div>
+          <div class="formula-box"><div class="line">aligned = cosine(utterance_concepts, edit_concepts) &gt; 0.45&nbsp;&nbsp;&nbsp;alignment_ratio = aligned_windows / windows_with_edits</div></div>
+          <dl class="wn">
+            <dt>Why taken</dt><dd>Distinguishes "talking while coding" from "coding in silence, narrating after" by comparing what's said to what's typed in the same window.</dd>
+            <dt>Necessity</dt><dd>Without it, "talked in circles" can't be told apart from genuinely explaining an approach as it's being built.</dd>
+          </dl>
+        </article>
+      </div>
+
+      <div class="module-block" id="m09">
+        <p class="module-eyebrow">M09 &middot; ML / Research Viva &amp; Project Interrogation</p>
+
+        <article class="entry">
+          <div class="entry-head"><h4>Sophistication Tiering</h4><div class="tag-row"><span class="tag tag-d">D</span></div></div>
+          <div class="formula-box"><div class="line">0.00&ndash;0.30 tutorial &middot; 0.30&ndash;0.60 competent &middot; 0.60&ndash;0.85 strong &middot; 0.85+ research</div></div>
+          <dl class="wn">
+            <dt>Why taken</dt><dd>The follow-up question must match the project's actual sophistication, not a fixed sequence.</dd>
+            <dt>Necessity</dt><dd>Without tiering, every student gets the same question regardless of what they actually built, defeating a viva grounded in the real project.</dd>
+          </dl>
+        </article>
+
+        <article class="entry">
+          <div class="entry-head"><h4>Verify-then-Score</h4><div class="tag-row"><span class="tag tag-d">D</span><span class="tag tag-m">M</span></div></div>
+          <div class="formula-box"><div class="line">sympy.simplify(claim &minus; reference) == 0 &rarr; correct; else align to reference_steps for partial credit &mdash; computed <em class="k">before</em> the rubric runs</div></div>
+          <dl class="wn">
+            <dt>Why taken</dt><dd>A derivation that's mathematically correct but phrased unfamiliarly must not be marked wrong for failing to pattern-match reference text.</dd>
+            <dt>Necessity</dt><dd>Without symbolic verification first, the rubric would score the model's impression of correctness — the most damaging failure mode an automated viva can have.</dd>
+          </dl>
+        </article>
+      </div>
+
+      <div class="module-block" id="m10">
+        <p class="module-eyebrow">M10 &middot; Aptitude &amp; Online-Assessment Engine</p>
+
+        <article class="entry">
+          <div class="entry-head"><h4>Skip Counterfactual</h4><div class="tag-row"><span class="tag tag-d">D</span><span class="tag tag-s">S</span></div></div>
+          <div class="formula-box"><div class="line">recovered_ms = &Sigma; time on time-sinks&nbsp;&nbsp;&nbsp;gained = &Sigma; p_correct(q)&middot;marks over reachable items within recovered_ms</div></div>
+          <dl class="wn">
+            <dt>Why taken</dt><dd>"You'd have scored higher with better time management" is far more useful coaching than a raw score, and only computable by simulating the skipped path.</dd>
+            <dt>Necessity</dt><dd>Without it, a time-management mistake and a knowledge gap look identical on the scoreboard, yet need opposite coaching.</dd>
+          </dl>
+        </article>
+
+        <article class="entry">
+          <div class="entry-head"><h4>Guess-vs-Skip Expected Value</h4><div class="tag-row"><span class="tag tag-d">D</span></div></div>
+          <div class="formula-box"><div class="line">EV(guess) = p&middot;(+1) + (1&minus;p)&middot;(&minus;0.25)</div></div>
+          <dl class="wn">
+            <dt>Why taken</dt><dd>Negative marking gives "should I guess?" an objectively correct answer given eliminated options; this computes it with the student's own numbers.</dd>
+            <dt>Necessity</dt><dd>Without the EV framing, "you guessed too much" is vague; with it, the report states exactly how many marks a guessing pattern cost.</dd>
+          </dl>
+        </article>
+      </div>
+
+      <div class="module-block" id="m11">
+        <p class="module-eyebrow">M11 &middot; Voice &amp; Conversation Engine</p>
+
+        <article class="entry">
+          <div class="entry-head"><h4>Adaptive Endpointing Threshold</h4><div class="tag-row"><span class="tag tag-s">S</span><span class="tag tag-d">D</span></div></div>
+          <div class="formula-box"><div class="line">threshold_ms = clamp(550 + 1.2&middot;(speaker_mean_intra_pause_ms &minus; 250), 400, 1400)</div></div>
+          <dl class="wn">
+            <dt>Why taken</dt><dd>A fixed silence threshold cuts off naturally slow speakers and feels sluggish for fast ones; anchoring to each speaker's own pause habits fixes both.</dd>
+            <dt>Necessity</dt><dd>Without personalizing it, the largest source of "it cut me off" complaints in a voice interviewer has no fix.</dd>
+          </dl>
+        </article>
+      </div>
+
+      <div class="module-block" id="m14">
+        <p class="module-eyebrow">M14 &middot; Group Discussion Arena</p>
+
+        <article class="entry">
+          <div class="entry-head"><h4>Floor Bid Score</h4><div class="tag-row"><span class="tag tag-d">D</span></div></div>
+          <div class="formula-box"><div class="line">bid = 0.30&middot;relevance + 0.20&middot;min(1,idle/90) + 0.20&middot;assertiveness + 0.15&middot;unused_fact + 0.15&middot;nudge &minus; 0.35&middot;recent_floor_share</div></div>
+          <p class="vars">grant the floor only if max(bid) &ge; 0.35 &mdash; otherwise, real silence</p>
+          <dl class="wn">
+            <dt>Why taken</dt><dd>A GD needs agents that sometimes have nothing to add; the 0.35 floor is what produces genuine silence instead of an AI panel that always has something to say.</dd>
+            <dt>Necessity</dt><dd>Without the threshold, every pause gets filled reflexively, and the single most valuable teaching moment (recognizing an entry point) never occurs.</dd>
+          </dl>
+        </article>
+
+        <article class="entry">
+          <div class="entry-head"><h4>Novelty</h4><div class="tag-row"><span class="tag tag-s">S</span></div></div>
+          <div class="formula-box"><div class="line">novelty = 1 &minus; max cosine(this contribution, all prior contributions)</div></div>
+          <dl class="wn">
+            <dt>Why taken</dt><dd>Whether a contribution adds something new is exactly what cosine distance from everything said before measures.</dd>
+            <dt>Necessity</dt><dd>Without it, three turns going in circles look the same as three turns making progress — there's no trigger for "group_repeating."</dd>
+          </dl>
+        </article>
+
+        <article class="entry">
+          <div class="entry-head"><h4>Domination Index</h4><div class="tag-row"><span class="tag tag-d">D</span></div></div>
+          <div class="formula-box"><div class="line">domination = max(0, floor_share&minus;equal_share)/equal_share &middot; (1+competitive_overlap_rate) &middot; (1&minus;uptake_ratio)</div></div>
+          <dl class="wn">
+            <dt>Why taken</dt><dd>High floor share with high uptake is leadership; with low uptake it's domination — the (1&minus;uptake_ratio) factor is what tells them apart.</dd>
+            <dt>Necessity</dt><dd>Without the uptake term, a frequently-built-upon speaker and a frequently-ignored one would score identically.</dd>
+          </dl>
+        </article>
+
+        <article class="entry">
+          <div class="entry-head"><h4>Gini Coefficient</h4><div class="tag-row"><span class="tag tag-d">D</span></div></div>
+          <div class="formula-box"><div class="line">G = &Sigma;<sub>i</sub>&Sigma;<sub>j</sub> |x<sub>i</sub>&minus;x<sub>j</sub>| / (2n&sup2;x&#772;)</div></div>
+          <dl class="wn">
+            <dt>Why taken</dt><dd>The standard, well-understood measure of how unevenly floor time is distributed across a room.</dd>
+            <dt>Necessity</dt><dd>Without a room-level baseline, an individual's domination score has nothing to compare against.</dd>
+          </dl>
+        </article>
+      </div>
+    </section>
+
+    <!-- PART IV -->
+    <section class="part" id="part-iv">
+      <div class="part-head">
+        <p class="part-num">Part IV</p>
+        <h2 class="part-title">Measurement</h2>
+        <p class="part-note">Where a raw signal earns the right to be displayed as a score — validity protocols, blind evaluation, and integrity checks.</p>
+      </div>
+
+      <div class="module-block" id="m12">
+        <p class="module-eyebrow">M12 &middot; Multimodal Analysis Suite</p>
+
+        <article class="entry">
+          <div class="entry-head"><h4>Validity Protocol Thresholds</h4><div class="tag-row"><span class="tag tag-s">S</span></div></div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Test</th><th>Threshold</th></tr></thead>
+              <tbody>
+                <tr><td>Reliability (test&ndash;retest)</td><td>r &ge; 0.6</td></tr>
+                <tr><td>Convergent validity vs. human rating</td><td>r &ge; 0.4</td></tr>
+                <tr><td>Incremental validity over content-only</td><td>&Delta;R&sup2; &ge; 0.02</td></tr>
+                <tr><td>Fairness (subgroup gap)</td><td>none, after correction</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <dl class="wn">
+            <dt>Why taken</dt><dd>These are the same thresholds test-construction science uses before treating any measurement as valid — not a bar the team invented for itself.</dd>
+            <dt>Necessity</dt><dd>Without the gate, an uncalibrated visual signal could silently enter the technical composite, which the module's hard rules explicitly forbid.</dd>
+          </dl>
+        </article>
+      </div>
+
+      <div class="module-block" id="m13">
+        <p class="module-eyebrow">M13 &middot; The Evaluation Engine</p>
+
+        <article class="entry">
+          <div class="entry-head"><h4>Key-Point Coverage</h4><div class="tag-row"><span class="tag tag-s">S</span></div></div>
+          <div class="formula-box"><div class="line">entail(answer, key_point) via DeBERTa-v3-MNLI, threshold 0.5 (versioned)</div></div>
+          <dl class="wn">
+            <dt>Why taken</dt><dd>Rubric key points need checking against the actual answer text, not against whether the answer "sounds right" to one model call.</dd>
+            <dt>Necessity</dt><dd>Without a dedicated entailment check ahead of scoring, coverage and quality get conflated into one unauditable judgment.</dd>
+          </dl>
+        </article>
+
+        <article class="entry">
+          <div class="entry-head"><h4>Ensemble Spread &amp; Aggregation</h4><div class="tag-row"><span class="tag tag-d">D</span><span class="tag tag-m">M</span></div></div>
+          <div class="formula-box"><div class="line">credited = median(3 independent scores)&nbsp;&nbsp;&nbsp;spread = max&minus;min (integer)&nbsp;&nbsp;&nbsp;adjudicate if spread &ge; 2</div></div>
+          <dl class="wn">
+            <dt>Why taken</dt><dd>Median and integer range are robust and human-interpretable at N=3 — "two levels apart" is a sentence a rater can say; &sigma; is not.</dd>
+            <dt>Necessity</dt><dd>Without spread as a trigger, a 2-vs-1 disagreement gets silently averaged away instead of sent to adjudication.</dd>
+          </dl>
+        </article>
+
+        <article class="entry">
+          <div class="entry-head"><h4>Composite Score</h4><div class="tag-row"><span class="tag tag-s">S</span></div></div>
+          <div class="formula-box"><div class="line">composite = &Sigma;(w&middot;calibrated) / &Sigma;w over content dimensions only&nbsp;&mdash;&nbsp;None if any contributing dimension is suppressed</div></div>
+          <dl class="wn">
+            <dt>Why taken</dt><dd>Delivery dimensions (fluency, presence) must never quietly inflate a technical score; excluding them by construction keeps the composite honest.</dd>
+            <dt>Necessity</dt><dd>Without the "None if suppressed" rule, a partially-evaluated answer could still show a confident composite built on an incomplete rubric.</dd>
+          </dl>
+        </article>
+
+        <article class="entry">
+          <div class="entry-head"><h4>Hint Penalty</h4><div class="tag-row"><span class="tag tag-d">D</span></div></div>
+          <div class="formula-box"><div class="line">credited = raw_score &times; hint_penalty[level]&nbsp;&nbsp;&mdash;&nbsp;raw_score itself stays untouched</div></div>
+          <dl class="wn">
+            <dt>Why taken</dt><dd>A student who needed a hint shouldn't get full credit, but the calibration corpus needs the un-penalized raw score to stay comparable.</dd>
+            <dt>Necessity</dt><dd>Without separating raw from credited, hint usage would contaminate the very data used to calibrate future scores.</dd>
+          </dl>
+        </article>
+
+        <article class="entry">
+          <div class="entry-head"><h4>Bradley&ndash;Terry Model</h4><div class="tag-row"><span class="tag tag-s">S</span></div></div>
+          <div class="formula-box"><div class="line">P(A beats B) = e<sup>&theta;A</sup> / (e<sup>&theta;A</sup> + e<sup>&theta;B</sup>), fit over a comparison graph</div></div>
+          <dl class="wn">
+            <dt>Why taken</dt><dd>Models (like humans) are far more consistent comparing two answers than scoring one alone, so weakly-absolute dimensions are scored by comparison.</dd>
+            <dt>Necessity</dt><dd>Without a formal model turning pairwise judgments into a scale, "A was better than B" can't compose with the rest of the rubric.</dd>
+          </dl>
+        </article>
+
+        <article class="entry">
+          <div class="entry-head"><h4>Many-Facet Rasch Measurement</h4><div class="tag-row"><span class="tag tag-s">S</span></div></div>
+          <div class="formula-box"><div class="line">log(P<sub>nij</sub>/P<sub>ni(j&minus;1)</sub>) = &theta;<sub>n</sub> &minus; &beta;<sub>i</sub> &minus; &tau;<sub>j</sub>&nbsp;&nbsp;(ability &minus; item difficulty &minus; rater severity)</div></div>
+          <dl class="wn">
+            <dt>Why taken</dt><dd>Human raters used to build the calibration corpus aren't equally lenient; MFRM separates their severity from the student's actual ability.</dd>
+            <dt>Necessity</dt><dd>Without separating rater severity, the model calibrates to whichever raters were recruited, not to a corrected human standard.</dd>
+          </dl>
+        </article>
+
+        <article class="entry">
+          <div class="entry-head"><h4>Human-Agreement Metrics</h4><div class="tag-row"><span class="tag tag-s">S</span></div></div>
+          <div class="formula-box">
+            <div class="line">ECE = &Sigma;<sub>b</sub> (n<sub>b</sub>/N)&middot;|acc<sub>b</sub>&minus;conf<sub>b</sub>|&nbsp;&nbsp;&nbsp;Brier = (1/N)&Sigma;(p<sub>i</sub>&minus;o<sub>i</sub>)&sup2;&nbsp;&nbsp;&nbsp;plus QWK &amp; Krippendorff's &alpha;</div>
+          </div>
+          <dl class="wn">
+            <dt>Why taken</dt><dd>QWK/&alpha; ask "does it rank like humans do"; ECE/Brier ask "when it says 80% confident, is it right 80% of the time" — different properties, both needed.</dd>
+            <dt>Necessity</dt><dd>Without both kinds, a model could be well-ranked but badly calibrated (or vice versa) and the gap would go undetected until it hurt a student.</dd>
+          </dl>
+        </article>
+      </div>
+
+      <div class="module-block" id="m17">
+        <p class="module-eyebrow">M17 &middot; Communication Coach</p>
+
+        <article class="entry">
+          <div class="entry-head"><h4>Coaching Leverage</h4><div class="tag-row"><span class="tag tag-d">D</span></div></div>
+          <div class="formula-box"><div class="line">leverage = signal_severity &times; interview_impact_weight &times; coachability &times; (1&minus;recently_coached_decay)</div></div>
+          <dl class="wn">
+            <dt>Why taken</dt><dd>Ranks flaws by how much they matter to outcomes and how fast they actually improve with practice, not by severity alone.</dd>
+            <dt>Necessity</dt><dd>Without coachability in the formula, the top pick could be something slow-moving like accent or monotone delivery instead of something fixable in the time available.</dd>
+          </dl>
+        </article>
+      </div>
+
+      <div class="module-block" id="m18">
+        <p class="module-eyebrow">M18 &middot; Integrity &amp; Anti-Impersonation</p>
+
+        <article class="entry">
+          <div class="entry-head"><h4>Probe-Collapse Signal</h4><div class="tag-row"><span class="tag tag-d">D</span></div></div>
+          <div class="formula-box"><div class="line">if depth0&ge;3.5 and depth2&le;1.0: gap = depth0&minus;depth2; confidence = min(0.8, gap/4)</div></div>
+          <dl class="wn">
+            <dt>Why taken</dt><dd>A memorized or copied answer is fluent at the surface and empty one layer deeper; this measures understanding directly, not a proxy for it.</dd>
+            <dt>Necessity</dt><dd>Without it, integrity detection would rely on circumstantial signals that can't tell "cheated" from "memorized but didn't understand" — this produces useful pedagogy either way.</dd>
+          </dl>
+        </article>
+      </div>
+    </section>
+
+    <!-- PART V -->
+    <section class="part" id="part-v">
+      <div class="part-head">
+        <p class="part-num">Part V</p>
+        <h2 class="part-title">Synthesis</h2>
+        <p class="part-note">Turning accumulated evidence into a study plan, a forecast, and the one line worth showing a student.</p>
+      </div>
+
+      <div class="module-block" id="m15">
+        <p class="module-eyebrow">M15 &middot; Company Guider</p>
+
+        <article class="entry">
+          <div class="entry-head"><h4>Likely-Question Ranking</h4><div class="tag-row"><span class="tag tag-d">D</span></div></div>
+          <div class="formula-box"><div class="line">score = 0.35&middot;frequency + 0.25&middot;exp(&minus;months/12) + 0.15&middot;source_trust + 0.15&middot;role_match + 0.10&middot;(1+gap_severity)</div></div>
+          <dl class="wn">
+            <dt>Why taken</dt><dd>A static "top questions here" list is a blog post; weighting by the candidate's own gap_severity turns it into a personalized study plan.</dd>
+            <dt>Necessity</dt><dd>Without the gap term, two students prepping for the same company would see an identical list regardless of what each individually needs.</dd>
+          </dl>
+        </article>
+      </div>
+
+      <div class="module-block" id="m16">
+        <p class="module-eyebrow">M16 &middot; Counselor, Study Plan &amp; Readiness Forecast</p>
+
+        <article class="entry">
+          <div class="entry-head"><h4>Power Law of Practice + PELT</h4><div class="tag-row"><span class="tag tag-s">S</span></div></div>
+          <div class="formula-box"><div class="line">score(n) &asymp; a &minus; b&middot;n<sup>&minus;c</sup>&nbsp;&nbsp;&nbsp;PELT changepoints kept where p&lt;0.05, |magnitude|&gt;0.4</div></div>
+          <dl class="wn">
+            <dt>Why taken</dt><dd>The standard empirical shape of skill-acquisition data, paired with a statistically defensible way to call a real regression instead of eyeballing a chart.</dd>
+            <dt>Necessity</dt><dd>Without it, coaching alerts either fire on noise constantly or miss real plateaus — and without the practice-volume guard, "stopped practicing" gets mislabeled as "stuck."</dd>
+          </dl>
+        </article>
+
+        <article class="entry">
+          <div class="entry-head"><h4>Composure / Fragility Gap</h4><div class="tag-row"><span class="tag tag-d">D</span></div></div>
+          <div class="formula-box"><div class="line">fragility = mean_score(practice, matched difficulty) &minus; mean_score(final_boss, matched difficulty)</div></div>
+          <dl class="wn">
+            <dt>Why taken</dt><dd>Isolates students who know the material but fall apart under pressure, by comparing difficulty-matched scores across relaxed vs. pressured modes.</dd>
+            <dt>Necessity</dt><dd>Without difficulty-matching, fragility would be confounded with the pressured round simply being harder.</dd>
+          </dl>
+        </article>
+
+        <article class="entry">
+          <div class="entry-head"><h4>Diagnostic Leverage Ranking</h4><div class="tag-row"><span class="tag tag-d">D</span></div></div>
+          <div class="formula-box"><div class="line">leverage = (unblocked&times;role_weight/hours) &times; urgency(days_to_drive) &times; (1&minus;0.5&middot;recently_ignored)</div></div>
+          <dl class="wn">
+            <dt>Why taken</dt><dd>With limited practice time, recommends whatever unblocks the most weighted value per hour, not just the weakest concept.</dd>
+            <dt>Necessity</dt><dd>Without the recently-ignored decay, unheeded advice repeats at full volume instead of changing form (a shorter drill instead of a longer one).</dd>
+          </dl>
+        </article>
+
+        <article class="entry">
+          <div class="entry-head"><h4>FSRS Retrievability</h4><div class="tag-row"><span class="tag tag-s">S</span></div></div>
+          <div class="formula-box"><div class="line">state: {stability S, difficulty D, due_at}&nbsp;&nbsp;&nbsp;R(t,S) = (1 + t/(9S))<sup>&minus;1</sup></div></div>
+          <dl class="wn">
+            <dt>Why taken</dt><dd>Fixed 1-3-7-day ladders don't adapt to how fast an individual actually forgets a specific concept; FSRS fits a memory-stability curve instead.</dd>
+            <dt>Necessity</dt><dd>Without it, review scheduling is generic — wasting time on solid concepts or waiting too long on ones about to be forgotten.</dd>
+          </dl>
+        </article>
+
+        <article class="entry">
+          <div class="entry-head"><h4>Bayesian Hierarchical Growth Forecast</h4><div class="tag-row"><span class="tag tag-s">S</span></div></div>
+          <div class="formula-box">
+            <div class="line">score<sub>ij</sub> ~ Normal(a<sub>i</sub>&minus;b<sub>i</sub>&middot;n<sub>ij</sub><sup>&minus;c</sup>, &sigma;), with a<sub>i</sub>,b<sub>i</sub>,c pooled across the cohort</div>
+            <div class="line">ready_date = first date where P(score&ge;bar) &gt; 0.5&nbsp;&nbsp;&rarr;&nbsp;&nbsp;reported as p10/p50/p90</div>
+          </div>
+          <dl class="wn">
+            <dt>Why taken</dt><dd>Forecasting needs a curve fit per student, but most will have only 4&ndash;6 sessions when a forecast is wanted.</dd>
+            <dt>Necessity</dt><dd>Fitting the curve to 4 raw points independently produces wild extrapolations; partial pooling lets a thin-data student borrow the cohort's shape, making the range honest instead of noise dressed as precision.</dd>
+          </dl>
+        </article>
+      </div>
+
+      <div class="module-block" id="m19">
+        <p class="module-eyebrow">M19 &middot; Reports, Evidence Ledger &amp; Dashboards</p>
+
+        <article class="entry">
+          <div class="entry-head"><h4>Evidence-Line Selection Cost</h4><div class="tag-row"><span class="tag tag-d">D</span></div></div>
+          <div class="formula-box"><div class="line">cost = (4&minus;score) &times; dim_weight &times; requirement_weight &times; (1+0.5&middot;repeat_offence) &times; (1.3 if break_point)</div></div>
+          <p class="vars">guard: reject any candidate span under 15 characters or filler-only</p>
+          <dl class="wn">
+            <dt>Why taken</dt><dd>The "one line" shown to a student should be the moment that cost the most, weighted by what the JD cared about and whether it's a repeat pattern.</dd>
+            <dt>Necessity</dt><dd>Without the length/filler guard, the selected quote could be "Um." — technically worst-scored and useless to show anyone.</dd>
+          </dl>
+        </article>
+      </div>
+    </section>
+
+  </main>
+</div>
+
+<footer class="colophon">
+  Every formula above is restated from the MNEMOS module specification (M01&ndash;M19), organized to mirror its own five-part structure. [D]/[S]/[M] tags match the spec's own tagging system. Where a module has no closed-form scoring (M06, M08), that's noted rather than papered over.
+</footer>
+</body>
+</html>
