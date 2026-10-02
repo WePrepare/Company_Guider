@@ -120,7 +120,10 @@ def client_fixture(session: Session) -> Iterator[TestClient]:
     from backend_M15_Company_Guider.app import app
 
     app.dependency_overrides[get_session] = lambda: session
-    with TestClient(app) as client:
+    # Staff, as in M04's suite: these tests are about what M15 says, and staff
+    # may see any student. Who may ask is tested on its own, with a client
+    # that carries no identity (`test_guard.py`).
+    with TestClient(app, headers={"X-Role": "admin", "X-Candidate-Id": "test-admin"}) as client:
         yield client
     app.dependency_overrides.clear()
 

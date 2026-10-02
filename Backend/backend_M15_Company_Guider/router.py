@@ -15,6 +15,8 @@ from pathlib import Path
 
 from ai_core.db import get_session
 from ai_core.dependencies import DependencyRegistry, DependencyStatus
+from ai_core.guard import candidate_guard, identity_headers, require_candidate
+from ai_core.identity import Principal
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from pydantic import BaseModel
 from sqlalchemy import func
@@ -49,7 +51,15 @@ from .models import (
     VerificationState,
 )
 
-router = APIRouter(prefix="/v1", tags=["M15 Company Guider"])
+#: The query parameters that name a student here. `for_candidate` and
+#: `ranked_for` are M15's own names for one, so the guard is told them
+#: (Platform_Core v0.11.0 reads a student named in the query).
+STUDENT_QUERY = ("candidate_id", "candidate", "for_candidate", "ranked_for")
+
+guard = candidate_guard(query=STUDENT_QUERY)
+#: Who may ask, on the ROUTER, so a route nobody has written yet is covered.
+#: A route whose BODY names a student checks it in the handler.
+router = APIRouter(prefix="/v1", tags=["M15 Company Guider"], dependencies=[Depends(guard)])
 
 #: Repo root, where module.json lives.
 _MANIFEST = Path(__file__).resolve().parents[2] / "module.json"
@@ -177,9 +187,7 @@ def _mastery_fetcher(
     return fetch
 
 
-def _fetch_candidate_mastery(
-    candidate_id: uuid.UUID, topics: list[str]
-) -> dict[str, float] | None:
+def _fetch_candidate_mastery(candidate_id: uuid.UUID, topics: list[str]) -> dict[str, float] | None:
     """Per-topic mastery from M04, keyed by the topic label WE asked about.
 
     Three things this deliberately does not do, each of which was a live bug:
@@ -210,11 +218,14 @@ def _fetch_candidate_mastery(
     if dep is None or not dep.base_url or not topics:
         return None
 
-    query = urllib.parse.urlencode(
-        {"candidate": str(candidate_id), "concepts": ",".join(topics)}
-    )
+    query = urllib.parse.urlencode({"candidate": str(candidate_id), "concepts": ",".join(topics)})
     url = f"{dep.base_url.rstrip('/')}/v1/skill-graph/theta?{query}"
-    request = urllib.request.Request(url)
+    # M04 answers its theta route only for the student it is about (its
+    # guard reads the query since Platform_Core v0.11.0), so the student this
+    # page is for is forwarded — the secret says M15 is asking, the headers
+    # say on whose behalf. Without them the preparation block silently
+    # disappears the day M04 is locked down.
+    request = urllib.request.Request(url, headers=identity_headers(candidate_id))
     secret = os.getenv("M04_SERVICE_SECRET", "").strip()
     if secret:
         # M04's service endpoints are open when it has no secret configured and
@@ -307,9 +318,10 @@ def prep_plan(
     payload: HandoffRequest,
     variant: uuid.UUID | None = None,
     session: Session = Depends(get_session),
+    principal: Principal | None = Depends(guard),
 ) -> dict:
     """FR-15.12 — a plan config, handed to M16. We never call M16."""
-    return _handoff(session, company_id, "prep_plan", payload, variant)
+    return _handoff(session, company_id, "prep_plan", payload, variant, principal)
 
 
 @router.post("/companies/{company_id}/mock", tags=["handoff"])
@@ -318,9 +330,10 @@ def mock(
     payload: HandoffRequest,
     variant: uuid.UUID | None = None,
     session: Session = Depends(get_session),
+    principal: Principal | None = Depends(guard),
 ) -> dict:
     """FR-15.12 — a mock configured to this company's reported format, for M06."""
-    return _handoff(session, company_id, "mock", payload, variant)
+    return _handoff(session, company_id, "mock", payload, variant, principal)
 
 
 @router.post("/companies/{company_id}/drill", tags=["handoff"])
@@ -329,9 +342,10 @@ def drill(
     payload: HandoffRequest,
     variant: uuid.UUID | None = None,
     session: Session = Depends(get_session),
+    principal: Principal | None = Depends(guard),
 ) -> dict:
     """FR-15.12 — topic-matched practice, for M05."""
-    return _handoff(session, company_id, "drill", payload, variant)
+    return _handoff(session, company_id, "drill", payload, variant, principal)
 
 
 def _handoff(
@@ -340,6 +354,7 @@ def _handoff(
     kind: str,
     payload: HandoffRequest,
     variant: uuid.UUID | None,
+    principal: Principal | None = None,
 ) -> dict:
     """One implementation behind three verbs.
 
@@ -348,6 +363,8 @@ def _handoff(
     config and the sentence saying which module would have run it, rather than
     a button that looked live and did nothing (§17.11).
     """
+    if payload.for_candidate is not None:
+        require_candidate(principal, payload.for_candidate)
     deps = dependency_registry()
     fetch = (
         _mastery_fetcher(payload.for_candidate)
@@ -459,9 +476,12 @@ def list_questions(
 
 @router.post("/submissions", response_model=SubmissionAccepted, status_code=status.HTTP_201_CREATED)
 def create_submission(
-    payload: ExperienceSubmissionIn, session: Session = Depends(get_session)
+    payload: ExperienceSubmissionIn,
+    session: Session = Depends(get_session),
+    principal: Principal | None = Depends(guard),
 ) -> SubmissionAccepted:
     """Flagged submissions are stored and queued for review, never rejected."""
+    require_candidate(principal, payload.candidate_id)
     if session.get(Company, payload.company_id) is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "company not found")
     submission, flags = service.submit_experience(session, payload)
@@ -469,17 +489,28 @@ def create_submission(
 
 
 @router.delete("/submissions/{submission_id}", status_code=status.HTTP_204_NO_CONTENT)
-def delete_submission(submission_id: uuid.UUID, session: Session = Depends(get_session)) -> None:
+def delete_submission(
+    submission_id: uuid.UUID,
+    session: Session = Depends(get_session),
+    principal: Principal | None = Depends(guard),
+) -> None:
     """Soft delete; claims are re-verified without it and may drop from
-    confirmed to reported (EC-15.13)."""
+    confirmed to reported (EC-15.13). Only by the student who wrote it."""
+    existing = session.get(ExperienceSubmission, submission_id)
+    if existing is not None:
+        require_candidate(principal, existing.candidate_id)
     if service.delete_submission(session, submission_id) is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "submission not found")
 
 
 @router.post("/experiences/{submission_id}/helpful", response_model=RenderedExperience)
 def mark_helpful(
-    submission_id: uuid.UUID, vote: HelpfulVote, session: Session = Depends(get_session)
+    submission_id: uuid.UUID,
+    vote: HelpfulVote,
+    session: Session = Depends(get_session),
+    principal: Principal | None = Depends(guard),
 ) -> RenderedExperience:
+    require_candidate(principal, vote.candidate_id)
     submission = service.mark_helpful(session, submission_id, vote.candidate_id)
     if submission is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "submission not found")
@@ -572,8 +603,9 @@ def report_claim(
     claim_id: uuid.UUID,
     payload: ClaimReportIn,
     session: Session = Depends(get_session),
+    principal: Principal | None = Depends(guard),
 ) -> ClaimReport:
-    """"Something wrong?" (FR-15.14).
+    """ "Something wrong?" (FR-15.14).
 
     Recording a report does not move the claim. One account against the eight
     a claim already rests on is evidence about that student's round, not about
@@ -581,6 +613,8 @@ def report_claim(
     any reader an edit button on everybody else's page. It queues a human, and
     the student is told that is what happened.
     """
+    if payload.candidate_id is not None:
+        require_candidate(principal, payload.candidate_id)
     report = service.report_claim(
         session,
         claim_id,
@@ -608,9 +642,7 @@ class ClaimReportResolution(BaseModel):
     reviewed_by: str = ""
 
 
-@router.post(
-    "/admin/claim-reports/{report_id}/resolve", response_model=ClaimReport, tags=["admin"]
-)
+@router.post("/admin/claim-reports/{report_id}/resolve", response_model=ClaimReport, tags=["admin"])
 def resolve_claim_report(
     report_id: uuid.UUID,
     payload: ClaimReportResolution,
