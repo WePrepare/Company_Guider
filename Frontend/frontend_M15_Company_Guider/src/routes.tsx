@@ -8,10 +8,12 @@
  * `CompanyShell` while costing direct linkability — and "here is the Zoho
  * process" is the message a senior actually sends.
  *
- * `/` is HERE and not in `standalone.tsx`, because a module that owns the
- * platform's only working feature should also own the page that says so, and
- * because the platform shell will want to mount the same home page rather than
- * write its own copy of the registry grid.
+ * `/` is NOT here (2026-10-03). It was, on the reasoning that the shell would
+ * want this module's home page, and the shell wrote its own overview instead —
+ * after which React Router ranked this index route above the shell's `/`, and
+ * the platform's front page became M15's: "4 of 19 built", the skill graph
+ * "not built" a week after it was. `standalone.tsx` mounts `HomePage` on its
+ * own `/`, where it belongs.
  */
 
 import { Route } from "react-router-dom";
@@ -19,7 +21,6 @@ import { Route } from "react-router-dom";
 import { CompanyPageView } from "./components/CompanyPageView";
 import { CompanySearchPage } from "./components/CompanySearchPage";
 import { ExperiencesPage } from "./components/ExperiencesPage";
-import { HomePage } from "./components/HomePage";
 import { MySubmissionsPage } from "./components/MySubmissionsPage";
 import { OpsPage } from "./components/OpsPage";
 import { OfficialSourcesPage } from "./components/OfficialSourcesPage";
@@ -30,7 +31,6 @@ import { SubmissionFormPage } from "./components/SubmissionFormPage";
 
 export const m15Routes = (
   <Route key="m15">
-    <Route index element={<HomePage />} />
     <Route path="/companies" element={<CompanySearchPage />} />
     <Route path="/companies/:companyId" element={<CompanyPageView />} />
     <Route path="/companies/:companyId/questions" element={<QuestionsPage />} />

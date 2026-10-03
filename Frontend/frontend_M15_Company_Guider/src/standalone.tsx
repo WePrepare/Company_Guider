@@ -28,6 +28,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MODULES, ensureSession } from "@ai/core";
 
 import { HandoffPage } from "./components/HandoffPage";
+import { HomePage } from "./components/HomePage";
 import { ModuleStubPage, NotFoundPage } from "./components/NotFoundPage";
 import { m15Routes } from "./routes";
 // One stylesheet, on purpose: theme.css imports @ai/core/styles.css itself so
@@ -52,6 +53,8 @@ createRoot(document.getElementById("root")!).render(
     <QueryClientProvider client={queryClient}>
       <BrowserRouter>
         <Routes>
+          {/* This module's own front page; the shell has its own (see routes.tsx). */}
+          <Route index element={<HomePage />} />
           {m15Routes}
           {/* The practice handoffs (§6.10) belong to M06/M05/M16. These routes
               exist HERE and not in `m15Routes` on purpose: inside the platform
