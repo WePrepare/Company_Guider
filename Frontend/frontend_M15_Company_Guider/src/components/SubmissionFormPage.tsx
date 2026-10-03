@@ -275,7 +275,7 @@ export function SubmissionFormPage() {
             Thank you — that is on record.
           </h1>
           <p className="mt-4 text-read text-pretty text-ink-soft">
-            Your report{companyName ? ` for ${companyName}` : ""} is in the corpus. What you wrote
+            Your report{companyName ? ` for ${companyName}` : ""} is in. What you wrote
             in “what surprised you” is shown to juniors word for word, and the structured parts —
             the rounds, the topics, the outcome — are what turn into the facts on the company page.
           </p>

@@ -163,7 +163,7 @@ export function QuestionsPage() {
       <div className="mt-10 space-y-10">
         {topics.length > 0 && (
           <Section
-            label="From the corpus"
+            label="From student reports"
             icon="chart"
             title="Topics, by how often they came up"
             meta={`${page.report_count} reports`}

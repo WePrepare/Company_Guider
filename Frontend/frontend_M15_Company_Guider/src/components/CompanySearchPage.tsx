@@ -19,7 +19,10 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 
-import { ApiError } from "@ai/core";
+import {
+  ApiError,
+  PageHeader,
+} from "@ai/core";
 import { useCompanySearch } from "../api";
 import { rememberCompany, useRecentCompanies } from "../lib/recent";
 import { globalSections } from "../nav";
@@ -130,17 +133,16 @@ export function CompanySearchPage() {
 
   return (
     <AppShell sections={globalSections()}>
-      <header className="max-w-2xl">
-        <p className="rule-label">Company Guider</p>
-        <h1 className="mt-2 text-display font-semibold text-balance text-ink">
-          What does this company actually ask?
-        </h1>
-        <p className="measure mt-3 text-read text-pretty text-ink-soft">
-          Round structure, real questions and cutoffs — assembled from your seniors' post-drive
-          reports. <strong className="font-medium text-ink">Every fact shows its source and
-          its date</strong>, and anything we cannot source, we do not show.
-        </p>
-      </header>
+      <PageHeader
+        title="What does this company actually ask?"
+        subtitle="Rounds, real questions and cutoffs, from your seniors' post-drive reports."
+        how={
+          <p>
+            Every fact shows its source and its date, and anything we can't source, we don't show.
+            Where reports disagree, you see both sides rather than an average.
+          </p>
+        }
+      />
 
       <div className="mt-8 max-w-2xl">
         <label htmlFor="company-q" className="sr-only">
@@ -166,7 +168,7 @@ export function CompanySearchPage() {
             <Kbd>/</Kbd>
           </span>
         </div>
-        <p className="provenance mt-2">
+        <p className="mt-2 text-xs text-ink-faint">
           Name or any alias — “TCS”, “Tata Consultancy” and “NQT” all find the same company.
         </p>
       </div>

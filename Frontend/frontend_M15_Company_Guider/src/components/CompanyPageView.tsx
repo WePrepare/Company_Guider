@@ -157,11 +157,11 @@ export function CompanyPageView() {
 
   return (
     <CompanyShell page={page}>
-      <header>
-        <h1 className="text-display font-semibold text-balance text-ink">{page.company_name}</h1>
-        <p className="provenance mt-2 flex flex-wrap items-center gap-x-2">
+      <header className="border-b border-line pb-6">
+        <h1 className="text-title font-semibold tracking-tight text-balance text-ink">{page.company_name}</h1>
+        <p className="mt-2 flex flex-wrap items-center gap-x-2 text-xs text-ink-faint">
           <span>
-            assembled {relativeDays(page.assembled_at)}
+            Updated {relativeDays(page.assembled_at)}
             {page.campus && ` · ${page.campus}`}
           </span>
           {/*
@@ -232,7 +232,7 @@ export function CompanyPageView() {
           <Stat
             value={rounds ?? "—"}
             label="rounds reported"
-            sub={rounds ? "from the corpus" : "not reported"}
+            sub={rounds ? "from student reports" : "not reported"}
           />
           <Stat
             value={cutoff ?? "—"}
@@ -268,7 +268,7 @@ export function CompanyPageView() {
               )}
 
               <Panel className="p-4">
-                <p className="rule-label">Add to the corpus</p>
+                <p className="rule-label">Add your report</p>
                 <p className="mt-1.5 text-sm text-ink-soft">
                   Three minutes of your time is the whole reason the next batch has anything to
                   read.
@@ -346,7 +346,7 @@ export function CompanyPageView() {
 
           {process.length > 0 && (
             <Section
-              label="From the corpus"
+              label="From student reports"
               icon="listChecks"
               title={BLOCK_TITLE.process}
               meta={`${process[0].corroboration_count} reports · ${relativeDays(
@@ -412,7 +412,7 @@ export function CompanyPageView() {
             return (
               <Section
                 key={kind}
-                label="Official material ↔ the corpus"
+                label="The company says ↔ students report"
                 icon="scales"
                 title={BLOCK_TITLE[kind]}
                 meta={relativeDays(block?.freshest_source_at ?? page.assembled_at)}

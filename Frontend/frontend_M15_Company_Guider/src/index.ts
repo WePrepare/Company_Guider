@@ -8,5 +8,7 @@ export { m15Routes } from "./routes";
 // The platform shell provides this so the rail is drawn once, by the host.
 export { HostShellContext, useHostShell } from "./ui/embed";
 export type { HostShell, RailPayload, RailSection, RailContext } from "./ui/embed";
-export { useCompanyPage, useCompanySearch } from "./api";
-export type { CompanyPage, Company } from "./types";
+// The shell's welcome step and settings pick a company and the drive a
+// student is sitting from here, so the countdown can plan an interview for it.
+export { useCompanyPage, useCompanySearch, useDriveVariants } from "./api";
+export type { CompanyPage, Company, DriveVariant } from "./types";

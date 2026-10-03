@@ -265,7 +265,7 @@ export function PrepPage() {
                   label="biggest gap"
                   sub="lowest coverage among topics they ask"
                 />
-                <Stat value={topics.length} label="topics compared" sub="from the corpus" />
+                <Stat value={topics.length} label="topics compared" sub="from student reports" />
                 <Stat
                   value={page.preparation.based_on_reports}
                   label="reports behind this"

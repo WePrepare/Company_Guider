@@ -126,7 +126,7 @@ export function HandoffPage() {
 
         <p className="mt-4 text-sm text-ink-soft">
           Nothing on the company page depended on it — every fact you read there came from the
-          corpus and the company's own material, and none of it came from a model.
+          reports and the company's own material, and none of it came from a model.
         </p>
         <div className="mt-5 flex flex-wrap gap-2">
           <BtnLink to={companyId ? `/companies/${companyId}` : "/companies"} icon="arrowLeft">
