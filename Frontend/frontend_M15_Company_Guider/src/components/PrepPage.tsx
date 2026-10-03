@@ -44,8 +44,8 @@ import {
   type MasteryState,
   type MasteryValue,
 } from "@ai/core";
-import { useCompanyPage } from "../api";
-import type { CompanyPage, RenderedTalkingPoint } from "../types";
+import { useCompanyPage, useDriveVariants } from "../api";
+import type { CompanyPage, DriveVariant, RenderedTalkingPoint } from "../types";
 import { Icon } from "../ui/Icon";
 import {
   BtnLink,
@@ -158,6 +158,54 @@ function TalkingPoint({ point }: { point: RenderedTalkingPoint }) {
         </p>
       )}
     </li>
+  );
+}
+
+/**
+ * "Practise this format" — one button per drive this company runs.
+ *
+ * It used to link `/mock?company=`, which M06 never read: the student got a
+ * general interview under a callout promising this company's rounds and their
+ * weakest topic first. An interview is planned from a requirement set, and M02
+ * builds one per drive (`/jds/from-drive`), so each button names a drive and
+ * M06 asks M02 for that drive's set. Which drive matters: TCS Digital and TCS
+ * Ninja are different interviews, and M15 has known the variants all along.
+ */
+function PractiseDrives({ companyId, companyName }: { companyId: string; companyName: string }) {
+  const variants = useDriveVariants(companyId);
+  const drives = variants.data ?? [];
+
+  const href = (drive: DriveVariant) =>
+    `/mock?${new URLSearchParams({
+      company: companyId,
+      drive: drive.id,
+      label: `${companyName} · ${drive.name}`,
+    })}`;
+
+  if (variants.isLoading) {
+    return <p className="text-sm text-ink-faint">Finding this company's drives…</p>;
+  }
+  if (drives.length === 0) {
+    return (
+      <div className="space-y-2">
+        <p className="text-sm text-ink-soft">
+          No drive has been reported for {companyName} yet, so there is no requirement set to
+          plan an interview from. Paste the posting instead and practise against that.
+        </p>
+        <BtnLink to="/jd" variant="secondary" icon="document">
+          Paste the posting
+        </BtnLink>
+      </div>
+    );
+  }
+  return (
+    <>
+      {drives.map((drive) => (
+        <BtnLink key={drive.id} to={href(drive)} iconAfter="arrowRight">
+          {drives.length === 1 ? "Practise this format" : `Practise ${drive.name}`}
+        </BtnLink>
+      ))}
+    </>
   );
 }
 
@@ -303,9 +351,7 @@ export function PrepPage() {
 
         <Section title="Practise it" icon="mic">
           <div className="flex flex-wrap gap-2">
-            <BtnLink to={`/mock?company=${companyId}`} iconAfter="arrowRight">
-              Practise this format
-            </BtnLink>
+            {companyId && <PractiseDrives companyId={companyId} companyName={page.company_name} />}
             <BtnLink
               to={`/companies/${companyId}/questions`}
               variant="secondary"
@@ -314,17 +360,21 @@ export function PrepPage() {
               See what they ask
             </BtnLink>
           </div>
-          {weakest && (
-            <div className="mt-4">
-              <Callout tone="note" icon="target">
-                <p>
-                  A mock started from here uses this company's reported round format and opens on{" "}
-                  <strong className="font-medium text-ink capitalize">{weakest}</strong>, your
-                  lowest-coverage topic among the ones they ask.
-                </p>
-              </Callout>
-            </div>
-          )}
+          <div className="mt-4">
+            <Callout tone="note" icon="target">
+              <p>
+                A mock started here is planned from what the drive asks for — the requirement set
+                M02 builds for it, the same one its job-description screen shows.
+                {weakest && (
+                  <>
+                    {" "}
+                    Among the topics they ask, your lowest coverage is{" "}
+                    <strong className="font-medium text-ink capitalize">{weakest}</strong>.
+                  </>
+                )}
+              </p>
+            </Callout>
+          </div>
         </Section>
       </div>
     </CompanyShell>
