@@ -27,11 +27,6 @@ import { PrepPage } from "./components/PrepPage";
 import { QuestionsPage } from "./components/QuestionsPage";
 import { ReviewPage } from "./components/ReviewPage";
 import { SubmissionFormPage } from "./components/SubmissionFormPage";
-import { publishIdentity } from "./components/candidate";
-
-// Every request says who is asking (M15's backend checks since 2026-10-02).
-// Here, because both the shell and the standalone entry load this file.
-publishIdentity();
 
 export const m15Routes = (
   <Route key="m15">

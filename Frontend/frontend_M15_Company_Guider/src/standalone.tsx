@@ -25,7 +25,7 @@ import { createRoot } from "react-dom/client";
 import { BrowserRouter, Route, Routes } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
-import { MODULES } from "@ai/core";
+import { MODULES, ensureSession } from "@ai/core";
 
 import { HandoffPage } from "./components/HandoffPage";
 import { ModuleStubPage, NotFoundPage } from "./components/NotFoundPage";
@@ -34,6 +34,12 @@ import { m15Routes } from "./routes";
 // Tailwind sees a single entry graph and generates utilities from both token
 // sets. Importing them separately here silently drops half the utilities.
 import "./ui/theme.css";
+
+// Alone there is no sign-in screen — that is Platform_Shell's. With nobody
+// signed in, this browser is a student of its own, as M15 always made it: one
+// person per browser is what keeps "helpful" one vote each. Staff open it with
+// `?as=placement_officer` (`@ai/core`'s session, v0.12.0).
+ensureSession({ role: "student", subject: crypto.randomUUID() });
 
 const queryClient = new QueryClient({
   defaultOptions: {

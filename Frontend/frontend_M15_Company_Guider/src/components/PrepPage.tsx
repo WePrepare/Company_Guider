@@ -58,7 +58,7 @@ import {
   StatRail,
 } from "../ui/primitives";
 import { CompanyShell, CompanyShellFallback } from "./CompanyShell";
-import { localCandidateId } from "./candidate";
+import { pageCandidateId } from "./candidate";
 
 /**
  * A mastery probability, banded into the state `MasteryBar` renders.
@@ -163,7 +163,7 @@ function TalkingPoint({ point }: { point: RenderedTalkingPoint }) {
 
 export function PrepPage() {
   const { companyId } = useParams<{ companyId: string }>();
-  const { data, isLoading, error, refetch } = useCompanyPage(companyId, localCandidateId());
+  const { data, isLoading, error, refetch } = useCompanyPage(companyId, pageCandidateId());
 
   if (isLoading || error || !data) {
     return (

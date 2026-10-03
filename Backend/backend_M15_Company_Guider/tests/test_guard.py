@@ -11,11 +11,12 @@ from __future__ import annotations
 
 import uuid
 from collections.abc import Iterator
+from datetime import date
 
 import pytest
 from ai_core.db import get_session
 from ai_core.guard import identity_headers
-from ai_core.testing import assert_refuses_strangers
+from ai_core.testing import assert_refuses_strangers, assert_staff_only
 from fastapi.testclient import TestClient
 from sqlmodel import Session
 
@@ -129,3 +130,67 @@ def test_m04_is_told_which_student_the_page_is_for(monkeypatch):
     headers = {k.lower(): v for k, v in request.header_items()}
     assert headers.get("x-candidate-id") == str(STUDENT)
     assert headers.get("x-role") == "student"
+    # Platform_Core v0.12.0: always the platform secret. M04's service routes
+    # are never open now, so a call without it is a 401 and the preparation
+    # block silently disappears.
+    from ai_core import service
+
+    assert headers.get("x-service-secret") == service.secret()
+
+
+# ── v0.12.0: the placement cell's routes ─────────────────────────────────────
+
+OFFICER = {"X-Role": "placement_officer", "X-Candidate-Id": "cell-1"}
+
+
+def test_the_placement_cells_routes_refuse_students(bare):
+    """Found from the OpenAPI document. Until 2026-10-02 any student could
+    rewrite a company's official sources, fire a crawl, read the cost log, or
+    accept their own flagged submission; the frontend's staff flag hid the
+    buttons and closed nothing."""
+    from backend_M15_Company_Guider.app import app
+
+    gated = assert_staff_only(bare, app, expect_at_least=10)
+    assert ("GET", "/v1/submissions/queue") in gated
+    assert ("PUT", "/v1/admin/companies/{company_id}/official") in gated
+    assert ("POST", "/v1/admin/companies/{company_id}/official/fetch") in gated
+
+
+def test_where_a_fact_came_from_stays_readable_by_students(bare, company):
+    """Transparency is the student's view, not the cell's: reading the
+    official sources and the fetch log is open; changing them is not."""
+    me = identity_headers(STUDENT)
+    assert bare.get(f"/v1/admin/companies/{company.id}/official", headers=me).status_code == 200
+    assert bare.get("/v1/admin/fetch-log?domain=example.com", headers=me).status_code == 200
+
+
+def test_an_officer_reads_a_company_page_that_names_no_student(bare, company):
+    """The shell sends `for_candidate` only for a student. An officer is
+    nobody's candidate, and naming one would refuse the whole page."""
+    assert bare.get(f"/v1/companies/{company.id}/page", headers=OFFICER).status_code == 200
+
+
+def test_an_anonymous_submission_is_reviewed_without_its_author(bare, session, company):
+    """The model's own promise for `candidate_id` — "stored, but never
+    rendered when anonymous" — which the queue broke by sending the row whole."""
+    from backend_M15_Company_Guider.models import ExperienceSubmission
+
+    hidden, named = uuid.uuid4(), uuid.uuid4()
+    for author, anonymous in ((hidden, True), (named, False)):
+        session.add(
+            ExperienceSubmission(
+                candidate_id=author,
+                company_id=company.id,
+                drive_date=date(2026, 8, 1),
+                anonymous=anonymous,
+                verification_flags=["implausible_round_count"],
+            )
+        )
+    session.commit()
+
+    queue = bare.get("/v1/submissions/queue", headers=OFFICER)
+    assert queue.status_code == 200
+    authors = {row["anonymous"]: row["candidate_id"] for row in queue.json()}
+    assert authors[True] is None
+    assert authors[False] == str(named)
+    assert str(hidden) not in queue.text

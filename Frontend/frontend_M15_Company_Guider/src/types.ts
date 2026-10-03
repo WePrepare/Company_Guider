@@ -263,6 +263,15 @@ export interface StoredSubmission {
   deleted_at: string | null;
 }
 
+/**
+ * A submission in the review queue. The raw row, except that `candidate_id`
+ * is null when the student submitted anonymously — a reviewer judges the
+ * narrative, not who wrote it (M15 backend, 2026-10-02).
+ */
+export type QueuedSubmission = Omit<StoredSubmission, "candidate_id"> & {
+  candidate_id: string | null;
+};
+
 /** TCS NQT and TCS Digital are DIFFERENT drives at the same company. */
 export interface DriveVariant {
   id: string;

@@ -13,12 +13,13 @@ from datetime import date
 from functools import lru_cache
 from pathlib import Path
 
+from ai_core import service as platform_service
 from ai_core.db import get_session
 from ai_core.dependencies import DependencyRegistry, DependencyStatus
-from ai_core.guard import candidate_guard, identity_headers, require_candidate
-from ai_core.identity import Principal
+from ai_core.guard import candidate_guard, identity_headers, require_candidate, require_role
+from ai_core.identity import Principal, Role
 from fastapi import APIRouter, Depends, HTTPException, Query, status
-from pydantic import BaseModel
+from pydantic import BaseModel, create_model
 from sqlalchemy import func
 from sqlmodel import Session, select
 
@@ -60,6 +61,16 @@ guard = candidate_guard(query=STUDENT_QUERY)
 #: Who may ask, on the ROUTER, so a route nobody has written yet is covered.
 #: A route whose BODY names a student checks it in the handler.
 router = APIRouter(prefix="/v1", tags=["M15 Company Guider"], dependencies=[Depends(guard)])
+
+#: The placement cell's routes: the review queue, reported facts, curation,
+#: takedowns, the cost log. They name no student, so the guard above let them
+#: through — and until 2026-10-02 any student could rewrite a company's
+#: official sources, fire a crawl from the institution's IP, or accept their own
+#: flagged submission. `lib/staff.ts` in the frontend said so of itself: it hid
+#: the affordance and closed nothing. Platform_Core's `require_role` (v0.12.0)
+#: closes it. Read-only transparency — the official sources a fact came from
+#: and the fetch log — stays open on purpose: that is the student's view.
+placement_staff = require_role(Role.placement_officer, Role.admin)
 
 #: Repo root, where module.json lives.
 _MANIFEST = Path(__file__).resolve().parents[2] / "module.json"
@@ -209,7 +220,6 @@ def _fetch_candidate_mastery(candidate_id: uuid.UUID, topics: list[str]) -> dict
     rather than the page 500-ing. Someone else's outage must not become ours.
     """
     import json
-    import os
     import urllib.error
     import urllib.parse
     import urllib.request
@@ -225,14 +235,12 @@ def _fetch_candidate_mastery(candidate_id: uuid.UUID, topics: list[str]) -> dict
     # page is for is forwarded — the secret says M15 is asking, the headers
     # say on whose behalf. Without them the preparation block silently
     # disappears the day M04 is locked down.
-    request = urllib.request.Request(url, headers=identity_headers(candidate_id))
-    secret = os.getenv("M04_SERVICE_SECRET", "").strip()
-    if secret:
-        # M04's service endpoints are open when it has no secret configured and
-        # 401 when it does. Sending ours when we have one is what keeps this
-        # path alive in a deployment that is actually locked down — without it
-        # the feature works in dev and silently degrades in production.
-        request.add_header("X-Service-Secret", secret)
+    # The secret is Platform_Core's (`ai_core.service`, v0.12.0) and is always
+    # sent: M04's service routes are never open now, and with nothing
+    # configured every module on one machine shares the machine secret.
+    request = urllib.request.Request(
+        url, headers={**identity_headers(candidate_id), **platform_service.headers()}
+    )
 
     try:
         with urllib.request.urlopen(request, timeout=2.0) as response:
@@ -251,7 +259,11 @@ def _fetch_candidate_mastery(candidate_id: uuid.UUID, topics: list[str]) -> dict
     return measured
 
 
-@router.post("/companies/{company_id}/page/refresh", response_model=CompanyPage)
+@router.post(
+    "/companies/{company_id}/page/refresh",
+    response_model=CompanyPage,
+    dependencies=[Depends(placement_staff)],
+)
 def refresh_page(
     company_id: uuid.UUID,
     variant: uuid.UUID | None = None,
@@ -525,10 +537,39 @@ def mark_helpful(
     )
 
 
-@router.get("/submissions/queue", response_model=list[ExperienceSubmission])
-def get_review_queue(session: Session = Depends(get_session)) -> list[ExperienceSubmission]:
-    """Review queue for the placement cell or team (§6.7)."""
-    return service.review_queue(session)
+#: A submission as the reviewer sees it: every field of the row, read from the
+#: model rather than restated, except that `candidate_id` may be absent.
+QueuedSubmission = create_model(
+    "QueuedSubmission",
+    **{
+        name: (field.annotation, ...)
+        for name, field in ExperienceSubmission.model_fields.items()
+        if name != "candidate_id"
+    },
+    candidate_id=(uuid.UUID | None, None),
+)
+
+
+@router.get(
+    "/submissions/queue",
+    response_model=list[QueuedSubmission],
+    dependencies=[Depends(placement_staff)],
+)
+def get_review_queue(session: Session = Depends(get_session)) -> list[QueuedSubmission]:
+    """Review queue for the placement cell or team (§6.7).
+
+    An anonymous submission is reviewed without its author. The model says so
+    of `candidate_id` — *"stored, but never rendered when anonymous"* — and the
+    queue used to send the whole row, author included, to the reviewer's
+    browser. Judging whether a narrative is fit to publish does not need to
+    know who wrote it.
+    """
+    return [
+        QueuedSubmission(
+            **{**row.model_dump(), "candidate_id": None if row.anonymous else row.candidate_id}
+        )
+        for row in service.review_queue(session)
+    ]
 
 
 @router.get("/submissions/mine", response_model=list[ExperienceSubmission])
@@ -549,7 +590,11 @@ class SubmissionReview(BaseModel):
     note: str = ""
 
 
-@router.post("/submissions/{submission_id}/review", response_model=ExperienceSubmission | None)
+@router.post(
+    "/submissions/{submission_id}/review",
+    response_model=ExperienceSubmission | None,
+    dependencies=[Depends(placement_staff)],
+)
 def review_submission(
     submission_id: uuid.UUID,
     payload: SubmissionReview,
@@ -627,7 +672,12 @@ def report_claim(
     return report
 
 
-@router.get("/admin/claim-reports", response_model=list[ClaimReport], tags=["admin"])
+@router.get(
+    "/admin/claim-reports",
+    response_model=list[ClaimReport],
+    tags=["admin"],
+    dependencies=[Depends(placement_staff)],
+)
 def list_claim_reports(
     include_reviewed: bool = False,
     session: Session = Depends(get_session),
@@ -642,7 +692,12 @@ class ClaimReportResolution(BaseModel):
     reviewed_by: str = ""
 
 
-@router.post("/admin/claim-reports/{report_id}/resolve", response_model=ClaimReport, tags=["admin"])
+@router.post(
+    "/admin/claim-reports/{report_id}/resolve",
+    response_model=ClaimReport,
+    tags=["admin"],
+    dependencies=[Depends(placement_staff)],
+)
 def resolve_claim_report(
     report_id: uuid.UUID,
     payload: ClaimReportResolution,
@@ -672,6 +727,7 @@ def resolve_claim_report(
     "/admin/companies/{company_id}/talking-points/generate",
     response_model=GenerationRun,
     tags=["admin"],
+    dependencies=[Depends(placement_staff)],
 )
 def generate_talking_points(
     company_id: uuid.UUID,
@@ -710,6 +766,7 @@ def get_official_sources(
     "/admin/companies/{company_id}/official",
     response_model=OfficialSources,
     tags=["admin"],
+    dependencies=[Depends(placement_staff)],
 )
 def put_official_sources(
     company_id: uuid.UUID,
@@ -739,6 +796,7 @@ def put_official_sources(
     "/admin/companies/{company_id}/official/fetch",
     response_model=IngestReportOut,
     tags=["admin"],
+    dependencies=[Depends(placement_staff)],
 )
 def fetch_official_sources(
     company_id: uuid.UUID, session: Session = Depends(get_session)
@@ -759,7 +817,12 @@ def fetch_official_sources(
     return IngestReportOut(**vars(report))
 
 
-@router.post("/admin/takedown", response_model=Takedown, tags=["admin"])
+@router.post(
+    "/admin/takedown",
+    response_model=Takedown,
+    tags=["admin"],
+    dependencies=[Depends(placement_staff)],
+)
 def create_takedown(payload: TakedownIn, session: Session = Depends(get_session)) -> Takedown:
     """Accept a correction or removal request and honour it (§6.8).
 
@@ -803,7 +866,12 @@ def get_fetch_log(
     return list(session.exec(stmt))
 
 
-@router.get("/admin/model-calls", response_model=list[ModelCall], tags=["admin"])
+@router.get(
+    "/admin/model-calls",
+    response_model=list[ModelCall],
+    tags=["admin"],
+    dependencies=[Depends(placement_staff)],
+)
 def list_model_calls(
     limit: int = Query(50, le=500),
     session: Session = Depends(get_session),

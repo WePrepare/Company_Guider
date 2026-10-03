@@ -55,7 +55,7 @@ import {
 } from "../ui/primitives";
 import { CompanyShell, CompanyShellFallback } from "./CompanyShell";
 import { ReportClaimButton } from "./ReportClaim";
-import { localCandidateId } from "./candidate";
+import { pageCandidateId } from "./candidate";
 
 function splitByState(claims: RenderedClaim[]) {
   return {
@@ -123,7 +123,7 @@ function roundCount(page: CompanyPage): number | null {
 
 export function CompanyPageView() {
   const { companyId } = useParams<{ companyId: string }>();
-  const { data, isLoading, error, refetch } = useCompanyPage(companyId, localCandidateId());
+  const { data, isLoading, error, refetch } = useCompanyPage(companyId, pageCandidateId());
   /*
     §3.2.2 calls Company -> DriveVariant -> Drive the one modelling mistake that
     is not cheaply undoable, and the backend has carried variants since the

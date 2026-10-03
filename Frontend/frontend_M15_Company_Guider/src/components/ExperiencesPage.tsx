@@ -43,7 +43,7 @@ import { OUTCOME_LABEL, type CompanyPage, type RenderedExperience } from "../typ
 import { Icon, type IconName } from "../ui/Icon";
 import { BtnLink, Empty, Panel, Pill, Section, Toggle } from "../ui/primitives";
 import { CompanyShell, CompanyShellFallback } from "./CompanyShell";
-import { localCandidateId } from "./candidate";
+import { localCandidateId, pageCandidateId } from "./candidate";
 
 /**
  * An icon per outcome, so the state does not depend on reading a colour — or,
@@ -164,7 +164,7 @@ function ExperienceCard({
 export function ExperiencesPage() {
   const { companyId } = useParams<{ companyId: string }>();
   const candidateId = localCandidateId();
-  const { data, isLoading, error, refetch } = useCompanyPage(companyId, candidateId);
+  const { data, isLoading, error, refetch } = useCompanyPage(companyId, pageCandidateId());
   const helpful = useMarkHelpful(companyId ?? "");
   /*
     Which cards this browser has already voted on, this session.

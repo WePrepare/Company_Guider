@@ -26,7 +26,7 @@ import type { CompanyPage, RankedQuestion, RenderedClaim } from "../types";
 import { Icon } from "../ui/Icon";
 import { CountBar, Empty, Panel, Section } from "../ui/primitives";
 import { CompanyShell, CompanyShellFallback } from "./CompanyShell";
-import { localCandidateId } from "./candidate";
+import { pageCandidateId } from "./candidate";
 
 function topicCounts(claims: RenderedClaim[]): [string, number][] {
   const counts = new Map<string, number>();
@@ -125,7 +125,7 @@ function QuestionList({
 
 export function QuestionsPage() {
   const { companyId } = useParams<{ companyId: string }>();
-  const { data, isLoading, error, refetch } = useCompanyPage(companyId, localCandidateId());
+  const { data, isLoading, error, refetch } = useCompanyPage(companyId, pageCandidateId());
 
   if (isLoading || error || !data) {
     return (

@@ -47,7 +47,7 @@ import {
   OUTCOME_LABEL,
   REPORT_REASON_LABEL,
   type ClaimReport,
-  type StoredSubmission,
+  type QueuedSubmission,
 } from "../types";
 import { AppShell } from "../ui/AppShell";
 import { Field, TextArea } from "../ui/fields";
@@ -79,7 +79,7 @@ function reviewerName(): string {
 /*  A queued submission                                                */
 /* ------------------------------------------------------------------ */
 
-function SubmissionRow({ submission }: { submission: StoredSubmission }) {
+function SubmissionRow({ submission }: { submission: QueuedSubmission }) {
   const review = useReviewSubmission();
   const [note, setNote] = useState("");
   const [confirmingReject, setConfirmingReject] = useState(false);
@@ -354,8 +354,8 @@ export function ReviewPage() {
           <h1 className="mt-2 text-title font-semibold text-ink">This screen is for staff.</h1>
           <p className="measure mt-3 text-read text-pretty text-ink-soft">
             It holds the submissions and reported facts waiting for a human decision, and the
-            decisions change what every student reads. If you are on the placement cell, open it
-            with <code className="font-mono text-sm">?staff=1</code>.
+            decisions change what every student reads. If you are on the placement cell, sign in
+            as placement staff.
           </p>
         </header>
         <div className="mt-6">

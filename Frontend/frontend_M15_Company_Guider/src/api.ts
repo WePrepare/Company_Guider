@@ -14,6 +14,7 @@ import type {
   DependencyStatus,
   DriveVariant,
   ModelCall,
+  QueuedSubmission,
   StoredSubmission,
   Takedown,
   TakedownIn,
@@ -281,7 +282,7 @@ export function useReviewQueue(enabled = true) {
   return useQuery({
     queryKey: m15Keys.queue(),
     enabled,
-    queryFn: () => api.get<StoredSubmission[]>("/v1/submissions/queue"),
+    queryFn: () => api.get<QueuedSubmission[]>("/v1/submissions/queue"),
   });
 }
 
