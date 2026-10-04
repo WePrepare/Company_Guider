@@ -3,7 +3,7 @@
 
 > **Completion: 92%** — 22 of 26 functional requirements met, 4 partially. Every requirement has shipped code and the module is the most complete on the platform by build evidence. Four requirements carry no test — drive variants, ratings aggregation, claim reports and preparation coverage. Everything above runs on a seeded demo set rather than real placement-cell data.
 >
-> _Method: `(met + ½ × partial) ÷ total`, audited against shipped code, 2026-08-28. One measure applied the same way to all nineteen modules so they compare; it counts requirements, not screens or gates._
+> _Method: `(met + ½ × partial) ÷ total`, audited against shipped code, 2026-08-28; re-checked 2026-10-04: unchanged. One measure applied the same way to all nineteen modules so they compare; it counts requirements, not screens or gates._
 
 Running list for **M15 Company Guider**.
 Spec: [M15_Company_Guider.md](M15_Company_Guider.md)
@@ -17,6 +17,74 @@ Spec: [M15_Company_Guider.md](M15_Company_Guider.md)
 - **Repo:** `Company_Guider`
 
 Legend: ✅ done · 🟡 partly done · ⬜ not started
+
+### 2026-10-04 — plain words, and the staff landing
+
+- ✅ PageHeader on the search screen; the company page's header at the
+  platform's title size; "student reports" instead of "the corpus" wherever
+  a student reads it.
+- ✅ `useDriveVariants` and `DriveVariant` exported for the shell's welcome step
+  and settings, which pick the drive a student is sitting.
+- ✅ The review-queue and claim-report hooks exported, so a placement officer's
+  first page counts what is waiting.
+- ✅ Frontend on Platform_Core v0.13.0.
+
+### 2026-10-03 — "Practise this format" practises this format
+
+- ✅ **The button plans from the drive.** It linked `/mock?company=`, which
+  M06 never read, under a callout promising "this company's reported round
+  format" opening on the student's weakest topic — a general interview every
+  time. It is now one button per drive (`/variants`), each sending the drive
+  to M06, which asks M02 for that drive's requirement set (`/jds/from-drive`)
+  and plans from it. With no reported drive, the page says so and offers the
+  JD screen. The callout states what the plan is built from, and the weakest
+  topic as a fact, not as a promise about the first question.
+- ✅ **`keys.py` reads the `keys.txt` beside the repos** (and `AI_KEYS_FILE`).
+  `test_keys_location.py`.
+
+### 2026-10-03 — Platform_Core v0.12.0: the placement cell's routes
+
+- ✅ **Staff routes take `require_role(placement_officer, admin)`**: the
+  review queue and review, claim reports and their resolve, curating and
+  fetching official sources, generating talking points, takedowns, the cost
+  log and page refresh. `assert_staff_only` finds all of them from the OpenAPI
+  document. **Reading** the official sources and the fetch log stays open: that
+  is the student's "where this came from" view, and transparency was the
+  screen's own argument for existing.
+- ✅ **Found: the review queue de-anonymised its submitters.** The model says
+  of `candidate_id`: "stored, but never rendered when anonymous". The queue
+  sent the whole row, author included, to the reviewer's browser. It now
+  sends `null` for an anonymous submission (`QueuedSubmission`).
+- ✅ **M04's theta call sends the platform secret** from `ai_core.service`
+  (always: M04's service routes are never open now).
+- ✅ **Frontend on the platform session.** `lib/staff.ts` is the signed-in
+  role, not a `?staff=1` flag; standalone, `?as=placement_officer` signs in
+  as staff. A company page names `for_candidate` only for a student, so a
+  placement officer gets the page rather than a 403.
+
+### 2026-10-02 — an ask from M06
+
+- ⬜ **Link "practise for this company's role" to `/mock?jd={id}`.** M06's
+  setup honours `?jd=` since its day 13 and tailors the session, through M02,
+  to that posting's requirements.
+
+### 2026-10-02 — who may ask
+
+- ✅ **Platform_Core v0.6.0 → v0.11.0** (backend; frontend v0.7.1 → v0.11.0).
+- ✅ **`candidate_guard` on the router.** It reads a student named in the
+  path, or in the query as `candidate_id`, `for_candidate` or `ranked_for`.
+  Writes that name a student in the body — handoffs, the helpful vote, claim
+  reports, submissions — check that student. A submission is deleted only by
+  the student who wrote it. `tests/test_guard.py` covers it, and removing the
+  guard fails it.
+- ✅ **M04 is told which student a page is for.** Its theta route now
+  answers only for the student named (M04's own guard reads the query since
+  v0.11.0). M15 sent only the service secret, so the preparation block would
+  have vanished the day M04 was locked down.
+- ✅ **The frontend says who is asking** (`setIdentityHeaders`), reading M01's
+  shared candidate id first so the shell presents one student.
+- ✅ **The `/admin/*`, `/submissions/queue` and `/submissions/{id}/review`
+  routes checked nobody** — fixed 2026-10-03, see above.
 
 ---
 
@@ -83,29 +151,26 @@ entirely, and it does not touch the provenance contract.
 
 | | |
 |---|---|
-| Status | **Built, and audited against the spec on 2026-08-28.** |
-| Backend tests passing | **260** |
+| Status | **Built, and audited against the spec on 2026-08-28; re-checked 2026-10-04, unchanged.** |
+| Backend tests passing | **271** |
 | Release gates (`-m gate`) | **35** — the most of any module |
-| Route decorators | **30** |
 | Frontend | **12 screens** |
 | FR coverage | **22 of 26 met, 4 partially** — see the completion line above |
 
-*This row said "Not started" until 2026-08-28, written before the module was
-and left standing after 260 tests, 30 routes and 12 screens had landed. It is
-the exact failure the header warns about: the next session reads the file,
-believes it, and re-plans work that is done.*
-| Spec | Written — see the link above |
-
-_Fill this in when work on M15 begins: tests passing, gates, FR coverage,
-and what is actually blocking._
+*Counted 2026-10-04 by running the suite, not by reading this file. This row
+said "Not started" until 2026-08-28, written before the module was and left
+standing after 260 tests, 30 routes and 12 screens had landed — the exact
+failure the header warns about.*
 
 ---
 
 ## 2. Next
 
-_To fill in._ The spec's §4 functional requirements and §13 acceptance
-gates are the natural first pass — copy them in as a checklist, then mark what
-already exists.
+1. **The four partial requirements** — drive variants (FR-15.1), ratings
+   aggregation (FR-15.18), claim reports and preparation coverage (FR-15.11).
+   Each has shipped code; the 2026-08-28 audit found no test pinning it.
+2. **Real placement-cell data.** Everything runs on a seeded demo set, and
+   question coverage waits on the placement cell's archive.
 
 ---
 
