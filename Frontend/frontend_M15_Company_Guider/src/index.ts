@@ -11,4 +11,6 @@ export type { HostShell, RailPayload, RailSection, RailContext } from "./ui/embe
 // The shell's welcome step and settings pick a company and the drive a
 // student is sitting from here, so the countdown can plan an interview for it.
 export { useCompanyPage, useCompanySearch, useDriveVariants } from "./api";
+// A placement officer's first page counts what is waiting for them.
+export { useClaimReports, useReviewQueue } from "./api";
 export type { CompanyPage, Company, DriveVariant } from "./types";
