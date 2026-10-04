@@ -212,6 +212,11 @@ Then open **<http://localhost:5173>**.
   on your machine.
 - **Staff views** (placement officer, admin): <http://localhost:5173/signin?staff>
 
+**Use Microsoft Edge to hear the interviewer.** It reads every question aloud, and
+Edge has free neural Indian-English voices built in. Chrome and other browsers
+use their own voices, which sound more robotic. The speaker button in the
+interview's header turns the voice off.
+
 Other useful commands:
 
 ```bat
@@ -226,19 +231,19 @@ Ports used: `5173` (web app), `8101` `8102` `8104` `8105` `8106` `8113` `8115`
 
 ## 8. Check you're on the same code
 
-As of **4 Oct 2026**, `main` in each repo is at:
+As of **5 Oct 2026**, `main` in each repo is at:
 
 | Repo | Commit |
 |---|---|
-| Platform_Core | `0663d1d` |
+| Platform_Core | `ae3fcf0` |
 | Platform_Shell | `e71758d` |
-| resume-ingestion | `6f85539` |
-| jd-parser-coverage | `857f715` |
-| Memory | `8f54fa6` |
-| Question_Intelligence | `1c46de8` |
-| Mock_Interview_Engine | `e26ce1c` |
-| Evaluation_Engine | `84b3a8d` |
-| Company_Guider (`Final_Year_Project`) | `fe589da` |
+| resume-ingestion | `51ee1e6` |
+| jd-parser-coverage | `2216988` |
+| Memory | `93e9e55` |
+| Question_Intelligence | `0dc8b35` |
+| Mock_Interview_Engine | `854a71a` |
+| Evaluation_Engine | `c23a4f1` |
+| Company_Guider (`Final_Year_Project`) | the commit that updated this guide (5 Oct), or later |
 
 Check all of them in one go (Command Prompt, from `C:\mnemos`):
 
