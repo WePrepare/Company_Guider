@@ -67,6 +67,36 @@ def _aware(dt: datetime) -> datetime:
     return dt.replace(tzinfo=UTC) if dt.tzinfo is None else dt
 
 
+def _words(kind: str) -> str:
+    """`written_test` -> "written test", `hr` -> "HR": a round kind as said aloud."""
+    return " ".join(w.upper() if len(w) <= 2 else w for w in kind.split("_") if w)
+
+
+def readable_text(claim: Claim) -> str:
+    """The claim as a sentence for the page.
+
+    `claim.text` is also the claim's IDENTITY: `service._upsert_claim` matches a
+    second report to the first by it, which is what makes two reports a
+    corroboration. So the stored wording stays exactly as every earlier report
+    wrote it ("The process has 1 rounds: written_test."), and the page reads
+    the structured half instead, which says the same thing in words
+    (2026-10-13). A claim without that structure shows as stored.
+    """
+    data = claim.structured or {}
+    rounds = data.get("rounds")
+    if claim.block == BlockKind.process and isinstance(rounds, list) and rounds:
+        kinds = [
+            _words(str(r.get("kind", ""))) for r in rounds if isinstance(r, dict) and r.get("kind")
+        ]
+        if len(kinds) == len(rounds):
+            count = len(kinds)
+            return f"The process has {count} round{'' if count == 1 else 's'}: {', '.join(kinds)}."
+    if data.get("round_kind") and data.get("topic") and claim.text.startswith("Round "):
+        index = claim.text.split(" ", 2)[1]
+        return f"Round {index} ({_words(str(data['round_kind']))}) covers {data['topic']}."
+    return claim.text
+
+
 def render_claim(
     claim: Claim,
     sources: Sequence[ClaimSource],
@@ -84,7 +114,7 @@ def render_claim(
     return RenderedClaim(
         claim_id=claim.id,
         block=claim.block,
-        text=claim.text,
+        text=readable_text(claim),
         structured=claim.structured,
         stance=claim.stance,
         verification_state=claim.verification_state,
@@ -372,10 +402,13 @@ def build_start_here(
     """The only section that matters at 11 p.m. three days out (§2.1)."""
     if preparation and preparation.weakest:
         gap = preparation.weakest[0]
+        # Topics are stored as reported ("recursion"); a headline and a
+        # sentence both start with a capital. The link keeps the label as is.
+        named = gap[:1].upper() + gap[1:]
         return StartHere(
-            headline=f"Your biggest gap for this company: {gap}",
+            headline=f"Your biggest gap for this company: {named}",
             detail=(
-                f"{gap} is the topic you're least ready for among those "
+                f"{named} is the topic you're least ready for among those "
                 f"{company.canonical_name} actually asks about."
             ),
             cta_label="Practise this now",

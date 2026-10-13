@@ -236,7 +236,9 @@ def test_preparation_appears_once_the_corpus_is_adequate(session, company):
     )
     assert page.preparation is not None
     assert page.preparation.weakest[0] == "recursion"
-    assert "recursion" in page.start_here.headline
+    # Capitalised for the headline; the link keeps the label as reported.
+    assert "Recursion" in page.start_here.headline
+    assert page.start_here.cta_target.endswith("topic=recursion")
 
 
 def test_preparation_is_omitted_when_m4_is_unavailable(session, company):

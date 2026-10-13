@@ -32,6 +32,7 @@ import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
 import { CORE_VERSION } from "@ai/core";
 import { useCompanySearch } from "../api";
 import { useHostShell, type RailSection } from "./embed";
+import { readable } from "../lib/labels";
 import { Icon, MOD_KEY, type IconName } from "./Icon";
 import { Modal, useFocusTrap } from "./Overlay";
 import { Kbd, Skeleton } from "./primitives";
@@ -362,7 +363,7 @@ function CommandPalette({
                       {item.company.canonical_name}
                     </span>
                     <span className="provenance hidden truncate sm:block">
-                      {[item.company.sector, item.company.hq].filter(Boolean).join(" · ")}
+                      {[readable(item.company.sector), item.company.hq].filter(Boolean).join(" · ")}
                     </span>
                   </>
                 ) : (

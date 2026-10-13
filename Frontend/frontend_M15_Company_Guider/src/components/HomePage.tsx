@@ -40,6 +40,7 @@ import { MODULES, type ModuleInfo } from "@ai/core";
 import { globalSections } from "../nav";
 import { useRecentCompanies } from "../lib/recent";
 import { AppShell } from "../ui/AppShell";
+import { readable } from "../lib/labels";
 import { Icon, type IconName } from "../ui/Icon";
 import { moduleIcon } from "../ui/moduleIcons";
 import { Btn, BtnLink, Panel, Section, Skeleton } from "../ui/primitives";
@@ -175,7 +176,7 @@ export function HomePage() {
                           {company.canonical_name}
                         </span>
                         <span className="provenance block truncate">
-                          {[company.sector, company.hq].filter(Boolean).join(" · ") ||
+                          {[readable(company.sector), company.hq].filter(Boolean).join(" · ") ||
                             "no sector on record"}
                         </span>
                       </span>

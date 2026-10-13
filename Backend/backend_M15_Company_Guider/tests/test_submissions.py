@@ -178,6 +178,29 @@ def test_hr_questions_are_routed_to_the_hr_block():
     assert [c.text for c in hr] == ["Why this company?"]
 
 
+def test_the_page_reads_a_claim_in_words_and_the_identity_is_untouched():
+    """2026-10-13: a single-round report showed "The process has 1 rounds:
+    written_test." The page now says it in words; the stored text, which is
+    how a second report finds the first, stays exactly as it was."""
+    from backend_M15_Company_Guider.assembly import readable_text
+
+    one_round = _payload(
+        rounds=[SubmittedRoundIn(index=1, kind=RoundKind.written_test, topics=["recursion"])]
+    )
+    submission, rounds = to_rows(one_round, [], 1.0)
+    pairs = extract_claims(submission, rounds)
+    process = next(c for c, _ in pairs if c.block is BlockKind.process)
+    technical = next(c for c, _ in pairs if c.block is BlockKind.technical)
+
+    assert process.text == "The process has 1 rounds: written_test."  # identity, unchanged
+    assert readable_text(process) == "The process has 1 round: written test."
+    assert readable_text(technical) == "Round 1 (written test) covers recursion."
+
+    submission, rounds = to_rows(_payload(), [], 1.0)
+    process = next(c for c, _ in extract_claims(submission, rounds) if c.block is BlockKind.process)
+    assert readable_text(process) == "The process has 3 rounds: written test, technical, HR."
+
+
 def test_narrative_and_tip_are_never_extracted_into_claims():
     """§3.2.3 — the narrative is rendered verbatim, never ground into claims."""
     payload = _payload(

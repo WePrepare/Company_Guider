@@ -27,6 +27,7 @@ import { useCompanySearch } from "../api";
 import { rememberCompany, useRecentCompanies } from "../lib/recent";
 import { globalSections } from "../nav";
 import type { Company } from "../types";
+import { readable } from "../lib/labels";
 import { AppShell } from "../ui/AppShell";
 import { Icon } from "../ui/Icon";
 import { Btn, Callout, Empty, Kbd, Panel, Pill, SkeletonRows } from "../ui/primitives";
@@ -41,7 +42,7 @@ function initials(name: string) {
 }
 
 function CompanyRow({ company }: { company: Company }) {
-  const facts = [company.sector, company.hq, company.size_band].filter(Boolean);
+  const facts = [readable(company.sector), company.hq, company.size_band].filter(Boolean);
   const reports = company.report_count ?? 0;
 
   return (
