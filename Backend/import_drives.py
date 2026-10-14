@@ -91,7 +91,9 @@ def parse(path: Path) -> Posting:
     if stipend:
         p.stipend_per_month = _inr(stipend.group(1))
     p.mode = after("Mode")
-    batch = re.search(r"\b(20\d\d)\b\s*\n\s*Criteria", text) or re.search(r"\b(20[2-3]\d)\s*POB", text)
+    batch = re.search(r"\b(20\d\d)\b\s*\n\s*Criteria", text) or re.search(
+        r"\b(20[2-3]\d)\s*POB", text
+    )
     p.batch = batch.group(1) if batch else ""
 
     # "Skills Required" runs until the next section heading.
