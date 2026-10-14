@@ -18,7 +18,7 @@ from ai_core.db import get_session
 from ai_core.dependencies import DependencyRegistry, DependencyStatus
 from ai_core.guard import candidate_guard, identity_headers, require_candidate, require_role
 from ai_core.identity import Principal, Role
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from pydantic import BaseModel, create_model
 from sqlalchemy import func
 from sqlmodel import Session, select
@@ -500,7 +500,12 @@ def create_submission(
     return SubmissionAccepted(id=submission.id, flags=flags, queued_for_review=bool(flags))
 
 
-@router.delete("/submissions/{submission_id}", status_code=status.HTTP_204_NO_CONTENT)
+@router.delete(
+    "/submissions/{submission_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    response_class=Response,
+    response_model=None,
+)
 def delete_submission(
     submission_id: uuid.UUID,
     session: Session = Depends(get_session),
