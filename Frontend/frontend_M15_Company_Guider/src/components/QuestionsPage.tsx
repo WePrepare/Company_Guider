@@ -166,7 +166,7 @@ export function QuestionsPage() {
             label="From student reports"
             icon="chart"
             title="Topics, by how often they came up"
-            meta={`${page.report_count} reports`}
+            meta={`${page.report_count} ${page.report_count === 1 ? "report" : "reports"}`}
           >
             <Panel className="px-4 py-3">
               <ul>

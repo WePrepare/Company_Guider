@@ -113,7 +113,8 @@ function TalkingPoint({ point }: { point: RenderedTalkingPoint }) {
         <p className="min-w-0 flex-1 text-section font-medium text-ink">“{point.prompt}”</p>
         {point.prompt_corroboration > 0 && (
           <span className="provenance shrink-0">
-            asked in {point.prompt_corroboration} reports
+            asked in {point.prompt_corroboration}{" "}
+            {point.prompt_corroboration === 1 ? "report" : "reports"}
           </span>
         )}
       </div>
@@ -261,11 +262,15 @@ export function PrepPage() {
             <>
               <StatRail>
                 <Stat
-                  value={weakest ?? "—"}
+                  value={weakest ? <span className="capitalize">{weakest}</span> : "—"}
                   label="biggest gap"
                   sub="lowest coverage among topics they ask"
                 />
-                <Stat value={topics.length} label="topics compared" sub="from student reports" />
+                <Stat
+                  value={topics.length}
+                  label={topics.length === 1 ? "topic compared" : "topics compared"}
+                  sub="from student reports"
+                />
                 <Stat
                   value={page.preparation.based_on_reports}
                   label="reports behind this"
@@ -298,10 +303,8 @@ export function PrepPage() {
               </Panel>
 
               <p className="provenance mt-2.5">
-                Coverage in words, not a readiness score. A single number like “62% ready” is the
-                most memorable thing on a page and the least defensible — and{" "}
-                {STATE_LABEL.weak} / {STATE_LABEL.adequate} / {STATE_LABEL.strong} is exactly as
-                much precision as three reports support.
+                In words, not a percentage: a handful of reports can tell {STATE_LABEL.weak} from{" "}
+                {STATE_LABEL.adequate} from {STATE_LABEL.strong}, and nothing finer.
               </p>
             </>
           ) : (
@@ -315,7 +318,7 @@ export function PrepPage() {
         </Section>
 
         <Section
-          label="The one generated block"
+          label="AI-written, from sourced facts"
           icon="sparkles"
           title="What you can talk about"
           meta={
@@ -325,10 +328,9 @@ export function PrepPage() {
           }
         >
           <p className="measure mb-4 text-sm text-pretty text-ink-soft">
-            The wording below is ours; the knowledge is your seniors'. Every company-specific fact
-            in a suggestion traces to a sourced claim, and a point whose evidence has gone stale is
-            removed rather than shown with a warning — an out-of-date “I'm excited about your
-            recent work on X” is worse than saying nothing.
+            The wording is written for you; the facts are your seniors'. Every company fact in a
+            point links to its source, and a point whose evidence has gone out of date is dropped
+            rather than shown.
           </p>
 
           {page.talking_points.length > 0 ? (
@@ -363,8 +365,8 @@ export function PrepPage() {
           <div className="mt-4">
             <Callout tone="note" icon="target">
               <p>
-                A mock started here is planned from what the drive asks for — the requirement set
-                M02 builds for it, the same one its job-description screen shows.
+                A mock started here is planned from what the drive asks for — the same
+                requirements its job-description page lists.
                 {weakest && (
                   <>
                     {" "}

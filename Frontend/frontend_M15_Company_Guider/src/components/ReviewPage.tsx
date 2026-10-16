@@ -408,7 +408,7 @@ export function ReviewPage() {
 
       <div className="mt-10 space-y-10">
         <Section
-          label="§6.7"
+          label="Experiences"
           icon="send"
           title="Submissions held for a decision"
           meta={`${waiting.length} waiting`}
@@ -437,7 +437,7 @@ export function ReviewPage() {
         </Section>
 
         <Section
-          label="FR-15.14"
+          label="Corrections"
           icon="scales"
           title="Facts a student says are wrong"
           meta={`${open.length} open`}
@@ -455,8 +455,8 @@ export function ReviewPage() {
           <Callout tone="note" icon="scales" title="Upholding does not remove the fact.">
             <p className="mt-0.5">
               It marks the claim contested, and the page then shows both accounts with their
-              counts — which is what §6.4 does with every disagreement. Removal is the takedown
-              path: a different decision, a different endpoint, and not on this screen.
+              counts, the way every disagreement on a company page is shown. Removal is the
+              takedown path: a different decision, and not made on this screen.
             </p>
           </Callout>
 

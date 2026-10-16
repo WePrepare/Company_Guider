@@ -193,12 +193,15 @@ export function CompanySearchPage() {
           >
             <p className="mt-1">
               {notFound
-                ? "The company list endpoint answered 404. Nothing you typed caused this."
+                ? "The company service answered, but without the list. Nothing you typed caused this."
                 : "This is on our side. Nothing you typed caused it, and trying again in a moment usually works."}
             </p>
-            <p className="provenance mt-2">
-              running locally? the M15 API answers on port 8115 · start_company.bat
-            </p>
+            {/* For whoever runs the project; a production build leaves it out. */}
+            {import.meta.env.DEV && (
+              <p className="provenance mt-2">
+                running locally? the M15 API answers on port 8115 · start_company.bat
+              </p>
+            )}
           </Callout>
         </div>
       )}

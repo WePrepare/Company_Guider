@@ -76,7 +76,7 @@ export function OpsPage() {
       <header>
         <p className="rule-label">Operations</p>
         <h1 className="mt-2 text-display font-semibold text-balance text-ink">
-          What M15 is talking to
+          What company pages rely on
         </h1>
         <p className="measure mt-3 text-read text-pretty text-ink-soft">
           Refreshed every 30 seconds. A module being down never fails a page — it narrows what
@@ -92,8 +92,8 @@ export function OpsPage() {
         <div className="mt-10 max-w-2xl">
           <Callout tone="warn" title="The health check itself did not answer.">
             <p className="mt-0.5">
-              That is M15's own API, not an upstream — if this fails, nothing on this screen is
-              trustworthy.
+              That is the company service itself, not one it relies on — while it is down,
+              nothing on this screen can be trusted.
             </p>
           </Callout>
         </div>
@@ -124,7 +124,7 @@ export function OpsPage() {
             <Section title="Dependencies" icon="layers" meta={`${rows.length} declared`}>
               {rows.length === 0 ? (
                 <Empty title="No dependencies declared" icon="layers">
-                  <p>M15 assembles its page from its own corpus and needs nobody to do it.</p>
+                  <p>Company pages are built from their own records and rely on nothing else.</p>
                 </Empty>
               ) : (
                 <Panel className="divide-y divide-hairline">
@@ -132,7 +132,7 @@ export function OpsPage() {
                     <div key={d.module_id} className="px-4 py-3">
                       <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
                         <span className="font-medium text-ink">
-                          {d.module_id} · {d.name}
+                          {d.name}
                         </span>
                         <Pill
                           tone={d.available ? "confirmed" : d.required ? "contested" : "reported"}

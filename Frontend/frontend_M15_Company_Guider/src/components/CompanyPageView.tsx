@@ -349,7 +349,7 @@ export function CompanyPageView() {
               label="From student reports"
               icon="listChecks"
               title={BLOCK_TITLE.process}
-              meta={`${process[0].corroboration_count} reports · ${relativeDays(
+              meta={`${process[0].corroboration_count} ${process[0].corroboration_count === 1 ? "report" : "reports"} · ${relativeDays(
                 process[0].freshest_source_at,
               )}`}
               action={<ReportClaimButton claims={process} sectionTitle={BLOCK_TITLE.process} />}
@@ -457,7 +457,7 @@ export function CompanyPageView() {
           <Section
             title="Your preparation"
             icon="target"
-            meta={preparationBlockedBy ? "needs M04" : undefined}
+            meta={preparationBlockedBy ? "needs your skill graph" : undefined}
             action={
               page.preparation ? (
                 <Link

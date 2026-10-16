@@ -168,17 +168,19 @@ export function CompanyShellFallback({
             </BtnLink>
           </div>
           {/* Kept, demoted, and marked as what it is. A person running the
-              project locally needs it; a student reading it should be able to
-              tell instantly that it is not addressed to them. */}
-          <div className="mt-8 max-w-md">
-            <Callout tone="note" icon="code" title="If you are running this locally">
-              <p className="provenance mt-1">
-                The M15 API answers on port 8115 — start it with{" "}
-                <span className="text-ink">start_company.bat</span>
-                {status ? ` · HTTP ${status}` : ""}
-              </p>
-            </Callout>
-          </div>
+              project locally needs it; a production build leaves it out
+              (2026-10-16), since no student is running anything. */}
+          {import.meta.env.DEV && (
+            <div className="mt-8 max-w-md">
+              <Callout tone="note" icon="code" title="If you are running this locally">
+                <p className="provenance mt-1">
+                  The M15 API answers on port 8115 — start it with{" "}
+                  <span className="text-ink">start_company.bat</span>
+                  {status ? ` · HTTP ${status}` : ""}
+                </p>
+              </Callout>
+            </div>
+          )}
         </div>
       )}
     </AppShell>
