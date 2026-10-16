@@ -180,7 +180,7 @@ export function Modal({
 
   return createPortal(
     <div
-      className={`fixed inset-0 z-50 flex justify-center overflow-y-auto bg-scrim px-4 backdrop-blur-[3px] ${
+      className={`scrim-in fixed inset-0 z-50 flex justify-center overflow-y-auto bg-scrim px-4 backdrop-blur-[3px] ${
         align === "top" ? "items-start pt-[10vh] pb-8" : "items-center py-8"
       }`}
       // The backdrop closes on click, but only on its OWN click: without the

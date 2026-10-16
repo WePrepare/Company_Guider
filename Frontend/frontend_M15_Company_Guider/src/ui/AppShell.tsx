@@ -633,6 +633,8 @@ export function AppShell({
   }, [host, railKey]);
 
   useEffect(() => {
+    // Hosted, Cmd+K is the shell's (see below).
+    if (host) return;
     const onKey = (event: KeyboardEvent) => {
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
         event.preventDefault();
@@ -641,7 +643,7 @@ export function AppShell({
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, []);
+  }, [host]);
 
   useEffect(() => {
     setPaletteOpen(false);
@@ -652,22 +654,13 @@ export function AppShell({
 
   /*
     Inside the platform shell: the host owns the frame and has just been handed
-    this route's rail contents. The palette stays, because it is a keyboard
-    affordance rather than chrome and losing Cmd+K inside the shell would make
-    the shell the worse place to use this module.
+    this route's rail contents. The palette used to stay too, so Cmd+K would
+    not be lost here; since the shell's own palette searches this module's
+    companies and lists the sections published above, both opened on one
+    keypress, one over the other (2026-10-16). The shell's is the one now.
   */
   if (host) {
-    return (
-      <>
-        {children}
-        <CommandPalette
-          open={paletteOpen}
-          onClose={closePalette}
-          sections={sections}
-          context={context}
-        />
-      </>
-    );
+    return <>{children}</>;
   }
 
   return (
