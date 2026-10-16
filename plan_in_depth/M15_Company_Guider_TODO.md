@@ -1,9 +1,9 @@
 # M15 — TODO · Company Guider
 
 
-> **Completion: 92%** — 22 of 26 functional requirements met, 4 partially. Every requirement has shipped code and the module is the most complete on the platform by build evidence. Four requirements carry no test — drive variants, ratings aggregation, claim reports and preparation coverage. Everything above runs on a seeded demo set rather than real placement-cell data.
+> **Completion: 92%** — 22 of 26 functional requirements met, 4 partially. Every requirement has shipped code and the module is the most complete on the platform by build evidence. Four requirements carry no test — drive variants, ratings aggregation, claim reports and preparation coverage. Everything above runs on a seeded demo set plus imported public drive postings (since 2026-10-14), not the placement cell's own data.
 >
-> _Method: `(met + ½ × partial) ÷ total`, audited against shipped code, 2026-08-28; re-checked 2026-10-04: unchanged. One measure applied the same way to all nineteen modules so they compare; it counts requirements, not screens or gates._
+> _Method: `(met + ½ × partial) ÷ total`, audited against shipped code, 2026-08-28; re-checked 2026-10-04 and 2026-10-17: unchanged. One measure applied the same way to all nineteen modules so they compare; it counts requirements, not screens or gates._
 
 Running list for **M15 Company Guider**.
 Spec: [M15_Company_Guider.md](M15_Company_Guider.md)
@@ -17,6 +17,36 @@ Spec: [M15_Company_Guider.md](M15_Company_Guider.md)
 - **Repo:** `Company_Guider`
 
 Legend: ✅ done · 🟡 partly done · ⬜ not started
+
+### 2026-10-05/16 — real drive postings, plain words, one search
+
+- ✅ **`Backend/import_drives.py`** (`95c6e44`, abhinav): imports real drive
+  postings as companies and drive variants, idempotently. Run on this
+  machine's dev db on 2026-10-14: +57 companies, +79 variants. The same commit
+  fixed a 204 route that newer FastAPI rejected.
+  ⬜ **What it imported needs a pass** (the user's call): drive names are the
+  postings' raw titles, and 54 of the 83 variants carry no role archetype.
+- ✅ **The process in words** (`baa8dec`): "The process has 1 round: written
+  test", read from the claim's structured half — the stored text is the
+  claim's corroboration key and stays exactly as reports wrote it.
+  Snake-case sectors are shown in words, and the gap topic is capitalised
+  where it starts a sentence.
+- ✅ **Hosted in the shell, the search palette is the shell's** (`f8ea9be`):
+  Ctrl+K opened two palettes; the hosted AppShell drops its own and the
+  shell's lists the company's sections. Overlays fade in.
+- ✅ **No module ids or spec references on a student's or officer's page**
+  (`38267d3`): "the requirement set M02 builds" became "the requirements its
+  job-description page lists"; "needs M04" reads "needs your skill graph";
+  the review queue's labels are Experiences and Corrections, not §6.7 and
+  FR-15.14; Operations names services. Counts of one are singular ("asked in
+  1 report"); the coverage and talking-points notes say what a student needs
+  instead of arguing the design. "Running locally? port 8115" renders in
+  development builds only.
+- ✅ The setup guide's "same code" table moved to 5 Oct, and step 7 says to use
+  Edge for the interviewer's voice (`ddb9106`).
+- No requirement moves. Counted 2026-10-17 with the other modules stopped:
+  **272 passed**, **35** gates. Two degradation tests expect M02 and M04 to be
+  down and fail while they run.
 
 ### 2026-10-04 — plain words, and the staff landing
 
@@ -151,13 +181,13 @@ entirely, and it does not touch the provenance contract.
 
 | | |
 |---|---|
-| Status | **Built, and audited against the spec on 2026-08-28; re-checked 2026-10-04, unchanged.** |
-| Backend tests passing | **271** |
-| Release gates (`-m gate`) | **35** — the most of any module |
+| Status | **Built, and audited against the spec on 2026-08-28; re-checked 2026-10-04 and 2026-10-17, unchanged.** |
+| Backend tests passing | **272** |
+| Release gates (`-m gate`) | **35** |
 | Frontend | **12 screens** |
 | FR coverage | **22 of 26 met, 4 partially** — see the completion line above |
 
-*Counted 2026-10-04 by running the suite, not by reading this file. This row
+*Counted 2026-10-17 by running the suite, not by reading this file. This row
 said "Not started" until 2026-08-28, written before the module was and left
 standing after 260 tests, 30 routes and 12 screens had landed — the exact
 failure the header warns about.*
@@ -169,8 +199,9 @@ failure the header warns about.*
 1. **The four partial requirements** — drive variants (FR-15.1), ratings
    aggregation (FR-15.18), claim reports and preparation coverage (FR-15.11).
    Each has shipped code; the 2026-08-28 audit found no test pinning it.
-2. **Real placement-cell data.** Everything runs on a seeded demo set, and
-   question coverage waits on the placement cell's archive.
+2. **Real placement-cell data.** `import_drives.py` brings in real postings
+   (2026-10-14), and they need a pass: raw titles, 54 of 83 variants with no
+   role archetype. Question coverage still waits on the placement cell's archive.
 
 ---
 
