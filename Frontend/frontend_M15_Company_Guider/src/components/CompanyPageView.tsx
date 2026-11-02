@@ -54,8 +54,14 @@ import {
   WithRail,
 } from "../ui/primitives";
 import { CompanyShell, CompanyShellFallback } from "./CompanyShell";
+import { NewsCards } from "./NewsCards";
 import { ReportClaimButton } from "./ReportClaim";
 import { pageCandidateId } from "./candidate";
+
+/** Only people who sat the drive count as "students report"; a public page does not. */
+const STUDENT_SOURCES = new Set(["student_submission", "placement_archive"]);
+const isStudentSourced = (claim: RenderedClaim) =>
+  claim.sources.some((src) => STUDENT_SOURCES.has(String(src.source_type)));
 
 function splitByState(claims: RenderedClaim[]) {
   return {
@@ -402,12 +408,14 @@ export function CompanyPageView() {
             const block = page.fact_blocks[kind];
             const claims = block?.claims ?? [];
             const companyClaims = claims.filter((c) => c.stance === "company_stated");
-            const studentClaims = claims.filter((c) => c.stance !== "company_stated");
+            const studentClaims = claims.filter(
+              (c) => c.stance !== "company_stated" && isStudentSourced(c),
+            );
             // Ratings belong to culture: they are how students answer the
             // mentorship claim. Growth has no Likert equivalent.
             const ratings = kind === "culture" ? page.ratings : [];
 
-            if (claims.length === 0 && ratings.length === 0) return null;
+            if (companyClaims.length + studentClaims.length === 0 && ratings.length === 0) return null;
 
             return (
               <Section
@@ -431,19 +439,35 @@ export function CompanyPageView() {
             );
           })}
 
-          {(["products", "tech_stack", "recent_work", "locations"] as const).some(
-            (kind) => page.fact_blocks[kind]?.claims.length,
+          {(page.fact_blocks.recent_work?.claims.length ?? 0) > 0 && (
+            <Section
+              label="Latest"
+              icon="building"
+              title="What they're working on"
+              meta={relativeDays(page.fact_blocks.recent_work?.freshest_source_at ?? page.assembled_at)}
+            >
+              <NewsCards claims={page.fact_blocks.recent_work?.claims ?? []} />
+            </Section>
+          )}
+
+          {(["growth", "products", "tech_stack", "locations"] as const).some((kind) =>
+            kind === "growth"
+              ? (page.fact_blocks.growth?.claims ?? []).some((c) => c.stance !== "company_stated" && !isStudentSourced(c))
+              : page.fact_blocks[kind]?.claims.length,
           ) && (
             <Section label="Official material" icon="building" title="About the company">
               <div className="space-y-5">
-                {(["products", "tech_stack", "recent_work", "locations"] as const).map((kind) => {
+                {(["growth", "products", "tech_stack", "locations"] as const).map((kind) => {
                   const block = page.fact_blocks[kind];
-                  if (!block || block.claims.length === 0) return null;
+                  const shown = (block?.claims ?? []).filter(
+                    (c) => kind !== "growth" || (c.stance !== "company_stated" && !isStudentSourced(c)),
+                  );
+                  if (!block || shown.length === 0) return null;
                   return (
                     <div key={kind}>
                       <h3 className="rule-label">{BLOCK_TITLE[kind]}</h3>
                       <ul className="mt-1 divide-y divide-hairline">
-                        {block.claims.map((claim) => (
+                        {shown.map((claim) => (
                           <ClaimRow key={claim.claim_id} claim={claim} />
                         ))}
                       </ul>

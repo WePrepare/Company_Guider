@@ -131,6 +131,9 @@ export function CompanySearchPage() {
   }, []);
 
   const notFound = error instanceof ApiError && error.status === 404;
+  // Nothing is listed until the student types: the page answers a search, it
+  // does not hand over a directory of everything we hold.
+  const searching = q.trim().length > 0;
 
   return (
     <AppShell sections={globalSections()}>
@@ -174,7 +177,7 @@ export function CompanySearchPage() {
         </p>
       </div>
 
-      {isLoading && (
+      {searching && isLoading && (
         <div className="mt-10">
           <SkeletonRows rows={4} />
         </div>
@@ -206,7 +209,7 @@ export function CompanySearchPage() {
         </div>
       )}
 
-      {data && data.length === 0 && (
+      {searching && data && data.length === 0 && (
         <div className="mt-10">
           <Empty title={`No company matches “${q}”`} icon="search">
             <p>
@@ -215,6 +218,12 @@ export function CompanySearchPage() {
             </p>
           </Empty>
         </div>
+      )}
+
+      {!searching && recent.length === 0 && (
+        <p className="mt-10 max-w-2xl text-sm text-ink-soft">
+          Start typing a company name and its page will come up here.
+        </p>
       )}
 
       {data && data.length > 0 && (
@@ -242,9 +251,10 @@ export function CompanySearchPage() {
             </section>
           )}
 
+          {searching && (
           <section className="mt-10">
             <div className="flex items-baseline justify-between border-b border-line pb-2">
-              <p className="rule-label">{q ? "Matches" : "All companies"}</p>
+              <p className="rule-label">Matches</p>
               <p className="provenance" data-numeric>
                 {data.length} {data.length === 1 ? "company" : "companies"}
               </p>
@@ -257,6 +267,7 @@ export function CompanySearchPage() {
               </ul>
             </Panel>
           </section>
+          )}
         </>
       )}
     </AppShell>

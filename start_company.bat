@@ -12,4 +12,6 @@ REM          start_company.bat -Check   verify prerequisites only
 REM ============================================================
 
 cd /d "%~dp0"
+REM Pull in the cards the cloud job collected while this PC was off. Never blocks the launch.
+if /i not "%~1"=="-Check" powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0scripts\sync_news.ps1"
 powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0scripts\launch.ps1" -Only m15 -Title "M15 - Company Guider" %*
