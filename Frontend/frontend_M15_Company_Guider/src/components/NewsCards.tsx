@@ -12,11 +12,11 @@
  * claim's own `stat` when it has one; otherwise the first number or date in the
  * sentence, shown as written. Nothing is added that the sentence does not say.
  *
- * The panel is dark in both themes, on purpose: it is the one place on the page
- * that reads like a feed, and each card is tinted by its topic.
+ * The panel follows the page's theme (dark panel on a dark page, a soft light
+ * one on a light page), and each card is tinted by its topic.
  */
 
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import { relativeDays } from "@ai/core";
 import type { RenderedClaim } from "../types";
@@ -29,7 +29,9 @@ interface Tone {
   accent: string;
 }
 
-const TONES: Record<"ai" | "government" | "green" | "sky" | "amber", Tone> = {
+type ToneKey = "ai" | "government" | "green" | "sky" | "amber";
+
+const TONES_DARK: Record<ToneKey, Tone> = {
   ai: { card: "#15131d", border: "#29253f", chip: "#241f3a", accent: "#b9a8ff" },
   government: { card: "#1b1611", border: "#3a2d1d", chip: "#33261a", accent: "#f2b56b" },
   green: { card: "#0f1a14", border: "#1e3a2a", chip: "#173325", accent: "#86efac" },
@@ -37,13 +39,51 @@ const TONES: Record<"ai" | "government" | "green" | "sky" | "amber", Tone> = {
   amber: { card: "#1b1611", border: "#3a2d1d", chip: "#33261a", accent: "#f2b56b" },
 };
 
-function toneOf(tag: string | undefined): Tone {
+const TONES_LIGHT: Record<ToneKey, Tone> = {
+  ai: { card: "#f6f3ff", border: "#e1d9fb", chip: "#ebe4ff", accent: "#6d4fd8" },
+  government: { card: "#fff8ee", border: "#f1dfc2", chip: "#fbebd2", accent: "#b45f06" },
+  green: { card: "#f1faf3", border: "#cfe8d5", chip: "#dff3e4", accent: "#1f7a43" },
+  sky: { card: "#f1f7ff", border: "#d2e3f8", chip: "#e0ecfc", accent: "#1d62b8" },
+  amber: { card: "#fff8ee", border: "#f1dfc2", chip: "#fbebd2", accent: "#b45f06" },
+};
+
+/** Panel and text colours for each theme. */
+const PANEL = {
+  dark: {
+    bg: "#0b0b0f", text: "#ffffff", muted: "#9a9aa8", faint: "#8b8b99", ghost: "#6f6f7d",
+    well: "rgb(255 255 255 / 0.05)", track: "rgb(255 255 255 / 0.15)", edge: "rgb(255 255 255 / 0.15)",
+    hover: "hover:bg-white/10", eyebrow: "#86efac", fill: "#86efac", nextBg: "#c9f4c8", nextFg: "#0b0b0f",
+    warn: "#f2b56b", chipText: "#ffffff",
+  },
+  light: {
+    bg: "#ffffff", text: "#14201a", muted: "#56635b", faint: "#6b776f", ghost: "#7b867f",
+    well: "rgb(20 32 26 / 0.05)", track: "rgb(20 32 26 / 0.12)", edge: "rgb(20 32 26 / 0.18)",
+    hover: "hover:bg-black/5", eyebrow: "#1f7a43", fill: "#1f7a43", nextBg: "#1f6f4a", nextFg: "#ffffff",
+    warn: "#b45f06", chipText: "#14201a",
+  },
+};
+type Panel = (typeof PANEL)["dark"];
+
+/** True while the page is in dark mode; follows the switch in the top bar. */
+function useDark(): boolean {
+  const read = () => document.documentElement.dataset.theme === "dark";
+  const [dark, setDark] = useState(read);
+  useEffect(() => {
+    const mo = new MutationObserver(() => setDark(read()));
+    mo.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+    return () => mo.disconnect();
+  }, []);
+  return dark;
+}
+
+function toneOf(tag: string | undefined, dark: boolean): Tone {
+  const T = dark ? TONES_DARK : TONES_LIGHT;
   const t = (tag ?? "").toLowerCase();
-  if (/\b(ai|ml|data|model|research)\b/.test(t)) return TONES.ai;
-  if (/gov|public|policy|regulat/.test(t)) return TONES.government;
-  if (/fund|revenue|profit|acqui|invest|earning|growth/.test(t)) return TONES.sky;
-  if (/launch|product|award/.test(t)) return TONES.amber;
-  return TONES.green;
+  if (/\b(ai|ml|data|model|research)\b/.test(t)) return T.ai;
+  if (/gov|public|policy|regulat/.test(t)) return T.government;
+  if (/fund|revenue|profit|acqui|invest|earning|growth/.test(t)) return T.sky;
+  if (/launch|product|award/.test(t)) return T.amber;
+  return T.green;
 }
 
 const MONTH = "(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)[a-z]*\\.?";
@@ -108,11 +148,15 @@ function Card({
   index,
   total,
   company,
+  dark,
+  c,
 }: {
   claim: RenderedClaim;
   index: number;
   total: number;
   company: string;
+  dark: boolean;
+  c: Panel;
 }) {
   const headline = (claim.structured?.headline as string | undefined) ?? claim.text;
   const tag = claim.structured?.tag as string | undefined;
@@ -122,7 +166,7 @@ function Card({
   const official = claim.sources.some((src) => String(src.source_type) === "official");
   // A Reddit post is someone's opinion, not a reported fact: say so on the card.
   const community = claim.structured?.community === true;
-  const tone = toneOf(tag);
+  const tone = toneOf(tag, dark);
   const stat = statOf(claim);
 
   return (
@@ -138,14 +182,14 @@ function Card({
         <div className="flex min-w-0 items-center gap-3">
           <span
             aria-hidden
-            className="grid size-10 shrink-0 place-items-center rounded-xl text-[11px] font-semibold text-white"
-            style={{ background: tone.chip }}
+            className="grid size-10 shrink-0 place-items-center rounded-xl text-[11px] font-semibold"
+            style={{ background: tone.chip, color: c.chipText }}
           >
             {mark(company)}
           </span>
           <div className="min-w-0">
-            <p className="truncate text-[13px] font-semibold text-white">{short(company)}</p>
-            <p className="text-[11px] text-[#8b8b99]">{official ? "From the company" : "Company update"}</p>
+            <p className="truncate text-[13px] font-semibold" style={{ color: c.text }}>{short(company)}</p>
+            <p className="text-[11px]" style={{ color: c.faint }}>{official ? "From the company" : "Company update"}</p>
           </div>
         </div>
         {tag && (
@@ -158,39 +202,40 @@ function Card({
         )}
       </div>
 
-      <h3 className="mt-6 text-[1.375rem] leading-snug font-semibold tracking-[-0.02em] text-balance text-white">{headline}</h3>
-      {hasHeadline && <p className="mt-3 text-[13px] leading-relaxed text-[#9a9aa8]">{claim.text}</p>}
-      {community && <p className="mt-3 text-[11px] text-[#f2b56b]">Community post · unverified</p>}
+      <h3 className="mt-6 text-[1.375rem] leading-snug font-semibold tracking-[-0.02em] text-balance" style={{ color: c.text }}>{headline}</h3>
+      {hasHeadline && <p className="mt-3 text-[13px] leading-relaxed" style={{ color: c.muted }}>{claim.text}</p>}
+      {community && <p className="mt-3 text-[11px]" style={{ color: c.warn }}>Community post · unverified</p>}
 
       {stat && (
-        <div className="mt-6 flex items-center gap-4 rounded-xl px-4 py-3.5" style={{ background: "rgb(255 255 255 / 0.05)" }}>
+        <div className="mt-6 flex items-center gap-4 rounded-xl px-4 py-3.5" style={{ background: c.well }}>
           <span aria-hidden className="h-9 w-[3px] shrink-0 rounded-full" style={{ background: tone.accent }} />
           <div className="min-w-0">
-            <p className="text-[1.375rem] leading-none font-semibold text-white">{stat.value}</p>
-            {stat.label && <p className="mt-1.5 truncate text-[11px] text-[#8b8b99]">{stat.label}</p>}
+            <p className="text-[1.375rem] leading-none font-semibold" style={{ color: c.text }}>{stat.value}</p>
+            {stat.label && <p className="mt-1.5 truncate text-[11px]" style={{ color: c.faint }}>{stat.label}</p>}
           </div>
         </div>
       )}
 
       <div className="mt-auto flex items-end justify-between gap-3 pt-6">
         <div className="min-w-0">
-          <p className="text-[10px] font-medium tracking-[0.08em] text-[#6f6f7d] uppercase">Source</p>
+          <p className="text-[10px] font-medium tracking-[0.08em] uppercase" style={{ color: c.ghost }}>Source</p>
           {url ? (
             <a
               href={url}
               target="_blank"
               rel="noreferrer noopener"
-              className="mt-1 inline-flex max-w-full items-center gap-1 truncate text-[12px] font-medium text-white hover:underline"
+              className="mt-1 inline-flex max-w-full items-center gap-1 truncate text-[12px] font-medium hover:underline"
+              style={{ color: c.text }}
             >
               <span className="truncate">{host}</span>
               <Icon name="arrowRight" size={11} />
             </a>
           ) : (
-            <p className="mt-1 text-[12px] text-[#9a9aa8]">{host}</p>
+            <p className="mt-1 text-[12px]" style={{ color: c.muted }}>{host}</p>
           )}
         </div>
-        <span className="inline-flex shrink-0 items-center gap-1.5 text-[11px] text-[#8b8b99]">
-          <span aria-hidden className="size-1 rounded-full bg-[#8b8b99]" />
+        <span className="inline-flex shrink-0 items-center gap-1.5 text-[11px]" style={{ color: c.faint }}>
+          <span aria-hidden className="size-1 rounded-full" style={{ background: c.faint }} />
           {relativeDays(claim.freshest_source_at)}
         </span>
       </div>
@@ -201,6 +246,8 @@ function Card({
 export function NewsCards({ claims, company }: { claims: RenderedClaim[]; company: string }) {
   const track = useRef<HTMLUListElement>(null);
   const [active, setActive] = useState(0);
+  const dark = useDark();
+  const c = dark ? PANEL.dark : PANEL.light;
 
   const go = useCallback((to: number) => {
     const el = track.current;
@@ -245,17 +292,18 @@ export function NewsCards({ claims, company }: { claims: RenderedClaim[]; compan
         if (e.key === "ArrowRight") go(active + 1);
         if (e.key === "ArrowLeft") go(active - 1);
       }}
-      className="@container rounded-[28px] bg-[#0b0b0f] p-6 outline-none focus-visible:ring-2 focus-visible:ring-[#86efac] sm:p-8"
+      className="@container rounded-[28px] border p-6 outline-none focus-visible:ring-2 focus-visible:ring-[#86efac] sm:p-8"
+      style={{ background: c.bg, borderColor: dark ? "transparent" : "#e3e8e2" }}
     >
       <header className="flex items-end justify-between gap-4">
         <div>
-          <p className="flex items-center gap-2 text-[10px] font-semibold tracking-[0.14em] text-[#86efac] uppercase">
-            <span aria-hidden className="size-1.5 rounded-full bg-[#86efac]" />
+          <p className="flex items-center gap-2 text-[10px] font-semibold tracking-[0.14em] uppercase" style={{ color: c.eyebrow }}>
+            <span aria-hidden className="size-1.5 rounded-full" style={{ background: c.eyebrow }} />
             Latest at {short(company)}
           </p>
-          <h2 className="mt-3 text-[1.75rem] leading-tight font-medium tracking-[-0.03em] text-white">What they’re working on</h2>
+          <h2 className="mt-3 text-[1.75rem] leading-tight font-medium tracking-[-0.03em]" style={{ color: c.text }}>What they’re working on</h2>
         </div>
-        <p className="shrink-0 pb-1 text-[11px] text-[#6f6f7d]">
+        <p className="shrink-0 pb-1 text-[11px]" style={{ color: c.ghost }}>
           {fresh.length} company update{fresh.length === 1 ? "" : "s"}
         </p>
       </header>
@@ -270,19 +318,19 @@ export function NewsCards({ claims, company }: { claims: RenderedClaim[]; compan
         className="mt-6 -mx-6 flex snap-x snap-mandatory scroll-pl-6 gap-4 overflow-x-auto px-6 pb-4 [scrollbar-width:none] sm:-mx-8 sm:scroll-pl-8 sm:px-8 [&::-webkit-scrollbar]:hidden"
       >
         {fresh.map((claim, i) => (
-          <Card key={claim.claim_id} claim={claim} index={i} total={fresh.length} company={company} />
+          <Card key={claim.claim_id} claim={claim} index={i} total={fresh.length} company={company} dark={dark} c={c} />
         ))}
       </ul>
 
       <div className="mt-2 flex items-center justify-between">
         <div className="flex items-center gap-3">
-          <div className="h-[3px] w-28 overflow-hidden rounded-full bg-white/15" aria-hidden>
+          <div className="h-[3px] w-28 overflow-hidden rounded-full" style={{ background: c.track }} aria-hidden>
             <div
-              className="h-full rounded-full bg-[#86efac] transition-[width] duration-300"
-              style={{ width: `${((active + 1) / fresh.length) * 100}%` }}
+              className="h-full rounded-full transition-[width] duration-300"
+              style={{ width: `${((active + 1) / fresh.length) * 100}%`, background: c.fill }}
             />
           </div>
-          <span className="text-[11px] text-[#8b8b99] tabular-nums">
+          <span className="text-[11px] tabular-nums" style={{ color: c.faint }}>
             {two(active + 1)} / {two(fresh.length)}
           </span>
         </div>
@@ -292,7 +340,8 @@ export function NewsCards({ claims, company }: { claims: RenderedClaim[]; compan
             onClick={() => go(active - 1)}
             disabled={active === 0}
             aria-label="Previous"
-            className="grid size-10 place-items-center rounded-full border border-white/15 text-white transition-colors hover:bg-white/10 disabled:opacity-30 disabled:hover:bg-transparent"
+            className={`grid size-10 place-items-center rounded-full border transition-colors ${c.hover} disabled:opacity-30 disabled:hover:bg-transparent`}
+            style={{ borderColor: c.edge, color: c.text }}
           >
             <span className="inline-block rotate-180">
               <Icon name="arrowRight" size={15} />
@@ -303,7 +352,8 @@ export function NewsCards({ claims, company }: { claims: RenderedClaim[]; compan
             onClick={() => go(active + 1)}
             disabled={active === fresh.length - 1}
             aria-label="Next"
-            className="grid size-10 place-items-center rounded-full bg-[#c9f4c8] text-[#0b0b0f] transition-transform hover:scale-105 disabled:opacity-30 disabled:hover:scale-100"
+            className="grid size-10 place-items-center rounded-full transition-transform hover:scale-105 disabled:opacity-30 disabled:hover:scale-100"
+            style={{ background: c.nextBg, color: c.nextFg }}
           >
             <Icon name="arrowRight" size={15} />
           </button>
