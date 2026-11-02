@@ -472,6 +472,11 @@ class OpenAICompatLLM:
             },
         }
 
+        if self.provider.name == "nvidia" and "nemotron-3" in model:
+            # These are reasoning models: left on, they spend the whole token
+            # budget thinking and time out on a job that needs one JSON object.
+            body["chat_template_kwargs"] = {"enable_thinking": False}
+
         result = LLMResult(ok=False, job=job, model=f"{self.provider.name}/{model}")
 
         # One retry, on a different key and a laxer response_format. Not a

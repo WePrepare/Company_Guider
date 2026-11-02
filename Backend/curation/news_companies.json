@@ -1,0 +1,62 @@
+[
+ {
+  "name": "EY",
+  "aliases": []
+ },
+ {
+  "name": "Tata Consultancy Services",
+  "aliases": [
+   "TCS",
+   "TCS NQT",
+   "TCS Digital",
+   "TCS Ninja"
+  ]
+ },
+ {
+  "name": "Infosys",
+  "aliases": [
+   "Infosys Limited",
+   "Infosys Ltd"
+  ]
+ },
+ {
+  "name": "Accenture",
+  "aliases": [
+   "Accenture plc"
+  ]
+ },
+ {
+  "name": "NVIDIA",
+  "aliases": [
+   "Nvidia Corporation"
+  ]
+ },
+ {
+  "name": "HyperVerge",
+  "aliases": []
+ },
+ {
+  "name": "CynLr",
+  "aliases": []
+ },
+ {
+  "name": "Skylark Drones",
+  "aliases": []
+ },
+ {
+  "name": "Fidelity",
+  "aliases": []
+ },
+ {
+  "name": "NetApp",
+  "aliases": []
+ },
+ {
+  "name": "American Express",
+  "aliases": [
+   "Amex",
+   "AmEx",
+   "American Express Company"
+  ]
+ }
+]
