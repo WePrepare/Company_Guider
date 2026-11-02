@@ -127,7 +127,7 @@ function Card({
 
   return (
     <li
-      className="relative flex min-h-[22rem] w-[88%] shrink-0 snap-center flex-col rounded-[20px] border p-6 sm:w-[26rem]"
+      className="relative flex min-h-[22rem] w-[86%] shrink-0 snap-start flex-col rounded-[20px] border p-6 md:w-[calc(50%-0.5rem)]"
       style={{ background: tone.card, borderColor: tone.border }}
       aria-roledescription="slide"
       aria-label={`${index + 1} of ${total}`}
@@ -208,7 +208,7 @@ export function NewsCards({ claims, company }: { claims: RenderedClaim[]; compan
     const next = Math.max(0, Math.min(el.children.length - 1, to));
     (el.children[next] as HTMLElement).scrollIntoView({
       behavior: "smooth",
-      inline: "center",
+      inline: "start",
       block: "nearest",
     });
   }, []);
@@ -216,12 +216,13 @@ export function NewsCards({ claims, company }: { claims: RenderedClaim[]; compan
   const onScroll = useCallback(() => {
     const el = track.current;
     if (!el) return;
-    const mid = el.scrollLeft + el.clientWidth / 2;
+    // The card at the left edge is the current one.
+    const lead = el.scrollLeft + Number.parseFloat(getComputedStyle(el).paddingLeft || "0");
     let best = 0;
     let bestDist = Infinity;
     Array.from(el.children).forEach((child, i) => {
       const c = child as HTMLElement;
-      const d = Math.abs(c.offsetLeft + c.offsetWidth / 2 - mid);
+      const d = Math.abs(c.offsetLeft - lead);
       if (d < bestDist) {
         best = i;
         bestDist = d;
@@ -262,7 +263,11 @@ export function NewsCards({ claims, company }: { claims: RenderedClaim[]; compan
       <ul
         ref={track}
         onScroll={onScroll}
-        className="mt-6 -mx-1 flex snap-x snap-mandatory gap-4 overflow-x-auto px-1 pb-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        style={{
+          maskImage: `linear-gradient(to right, ${active > 0 ? "transparent 0, #000 2.5rem" : "#000 0"}, #000 calc(100% - 3rem), transparent 100%)`,
+          WebkitMaskImage: `linear-gradient(to right, ${active > 0 ? "transparent 0, #000 2.5rem" : "#000 0"}, #000 calc(100% - 3rem), transparent 100%)`,
+        }}
+        className="mt-6 -mx-6 flex snap-x snap-mandatory scroll-pl-6 gap-4 overflow-x-auto px-6 pb-4 [scrollbar-width:none] sm:-mx-8 sm:scroll-pl-8 sm:px-8 [&::-webkit-scrollbar]:hidden"
       >
         {fresh.map((claim, i) => (
           <Card key={claim.claim_id} claim={claim} index={i} total={fresh.length} company={company} />
@@ -271,16 +276,11 @@ export function NewsCards({ claims, company }: { claims: RenderedClaim[]; compan
 
       <div className="mt-2 flex items-center justify-between">
         <div className="flex items-center gap-3">
-          <div className="flex items-center gap-1.5" aria-hidden>
-            {fresh.map((c, i) => (
-              <button
-                key={c.claim_id}
-                type="button"
-                tabIndex={-1}
-                onClick={() => go(i)}
-                className={`h-[3px] rounded-full transition-all ${i === active ? "w-6 bg-[#86efac]" : "w-2.5 bg-white/20"}`}
-              />
-            ))}
+          <div className="h-[3px] w-28 overflow-hidden rounded-full bg-white/15" aria-hidden>
+            <div
+              className="h-full rounded-full bg-[#86efac] transition-[width] duration-300"
+              style={{ width: `${((active + 1) / fresh.length) * 100}%` }}
+            />
           </div>
           <span className="text-[11px] text-[#8b8b99] tabular-nums">
             {two(active + 1)} / {two(fresh.length)}
