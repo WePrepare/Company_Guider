@@ -127,7 +127,7 @@ function Card({
 
   return (
     <li
-      className="relative flex min-h-[22rem] w-[86%] shrink-0 snap-start flex-col rounded-[20px] border p-6 md:w-[calc(50%-0.5rem)]"
+      className="relative flex min-h-[22rem] min-w-[17rem] w-[86%] shrink-0 snap-start flex-col rounded-[20px] border p-6 @[46rem]:w-[calc(50%-0.5rem)]"
       style={{ background: tone.card, borderColor: tone.border }}
       aria-roledescription="slide"
       aria-label={`${index + 1} of ${total}`}
@@ -245,7 +245,7 @@ export function NewsCards({ claims, company }: { claims: RenderedClaim[]; compan
         if (e.key === "ArrowRight") go(active + 1);
         if (e.key === "ArrowLeft") go(active - 1);
       }}
-      className="rounded-[28px] bg-[#0b0b0f] p-6 outline-none focus-visible:ring-2 focus-visible:ring-[#86efac] sm:p-8"
+      className="@container rounded-[28px] bg-[#0b0b0f] p-6 outline-none focus-visible:ring-2 focus-visible:ring-[#86efac] sm:p-8"
     >
       <header className="flex items-end justify-between gap-4">
         <div>
