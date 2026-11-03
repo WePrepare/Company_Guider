@@ -440,14 +440,7 @@ export function CompanyPageView() {
           })}
 
           {(page.fact_blocks.recent_work?.claims.length ?? 0) > 0 && (
-            <Section
-              label="Latest"
-              icon="building"
-              title="What they're working on"
-              meta={relativeDays(page.fact_blocks.recent_work?.freshest_source_at ?? page.assembled_at)}
-            >
-              <NewsCards claims={page.fact_blocks.recent_work?.claims ?? []} />
-            </Section>
+            <NewsCards company={page.company_name} claims={page.fact_blocks.recent_work?.claims ?? []} />
           )}
 
           {(["growth", "products", "tech_stack", "locations"] as const).some((kind) =>
