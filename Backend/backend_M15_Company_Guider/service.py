@@ -15,7 +15,7 @@ from collections.abc import Callable, Mapping, Sequence
 from datetime import UTC, datetime
 
 from ai_core.dependencies import DependencyRegistry
-from sqlmodel import Session, select
+from sqlmodel import Session, or_, select
 
 from . import assembly, llm, talking_points, verification
 from . import submissions as subs
@@ -55,9 +55,19 @@ def _aware(dt: datetime) -> datetime:
 def _claims_for(
     session: Session, company_id: uuid.UUID, variant_id: uuid.UUID | None
 ) -> list[Claim]:
+    """A variant's page reads its own claims AND the company-wide ones (FR-15.1).
+
+    Another variant's claims stay out: its package or its bond, on this page,
+    would be a wrong fact. Until 2026-12-02 a variant read only its own claims,
+    so the company's own facts (its process, its products) vanished the moment
+    a student picked a role, and `role_match`'s 0.5 for a company-wide claim
+    (spec §6.9) could never apply.
+    """
     stmt = select(Claim).where(Claim.company_id == company_id)
     if variant_id is not None:
-        stmt = stmt.where(Claim.drive_variant_id == variant_id)
+        stmt = stmt.where(
+            or_(Claim.drive_variant_id == variant_id, Claim.drive_variant_id == None)  # noqa: E711
+        )
     return list(session.exec(stmt))
 
 
@@ -307,7 +317,13 @@ def get_company_page(
 
     tp_stmt = select(TalkingPoint).where(TalkingPoint.company_id == company_id)
     if variant_id is not None:
-        tp_stmt = tp_stmt.where(TalkingPoint.drive_variant_id == variant_id)
+        # Same rule as the claims: this variant's points and the company's.
+        tp_stmt = tp_stmt.where(
+            or_(
+                TalkingPoint.drive_variant_id == variant_id,
+                TalkingPoint.drive_variant_id == None,  # noqa: E711
+            )
+        )
     # NOT `talking_points`: that name is the generation module, imported above.
     stored_points = list(session.exec(tp_stmt))
 
