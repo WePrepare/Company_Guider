@@ -1,9 +1,9 @@
 # M15 — TODO · Company Guider
 
 
-> **Completion: 92%** — 22 of 26 functional requirements met, 4 partially. Every requirement has shipped code and the module is the most complete on the platform by build evidence. Four requirements carry no test — drive variants, ratings aggregation, claim reports and preparation coverage. Everything above runs on a seeded demo set plus imported public drive postings (since 2026-10-14), not the placement cell's own data.
+> **Completion: 100%** — 26 of 26 functional requirements met. Every requirement has shipped code and a test: the last four (drive variants, ratings aggregation, claim reports, preparation coverage) were pinned on 2026-12-02, and the drive-variant test found a defect, now fixed — a variant's page dropped the company's own facts. Everything above runs on a seeded demo set plus imported public drive postings (since 2026-10-14), not the placement cell's own data.
 >
-> _Method: `(met + ½ × partial) ÷ total`, audited against shipped code, 2026-08-28; re-checked 2026-10-04 and 2026-10-17: unchanged. One measure applied the same way to all nineteen modules so they compare; it counts requirements, not screens or gates._
+> _Method: `(met + ½ × partial) ÷ total`, audited against shipped code, 2026-08-28; re-checked 2026-10-04 and 2026-10-17: unchanged; re-checked 2026-12-02: the four untested requirements have tests (92% → 100%). One measure applied the same way to all nineteen modules so they compare; it counts requirements, not screens or gates._
 
 Running list for **M15 Company Guider**.
 Spec: [M15_Company_Guider.md](M15_Company_Guider.md)
@@ -196,9 +196,16 @@ failure the header warns about.*
 
 ## 2. Next
 
-1. **The four partial requirements** — drive variants (FR-15.1), ratings
-   aggregation (FR-15.18), claim reports and preparation coverage (FR-15.11).
-   Each has shipped code; the 2026-08-28 audit found no test pinning it.
+1. ✅ ~~The four partial requirements~~ — done 2026-12-02.
+   `tests/test_variants_ratings_preparation.py` (12 tests) pins FR-15.1, FR-15.11
+   and FR-15.18; claim reports were already pinned by `test_corrections.py`.
+   **Fixed on the way (FR-15.1):** `service._claims_for` read only a variant's own
+   claims, so choosing a role hid the company-wide facts and `role_match`'s 0.5
+   (§6.9) never applied. A variant's page now reads its claims and talking points
+   plus the company-wide ones, never another variant's. Experience reports stay
+   strictly per variant (a report with no variant is not company-wide content).
+   Suite 284 passed. Ruff: the new and changed files are clean; 11 older errors
+   remain elsewhere (`jobs/news.py` and others).
 2. **Real placement-cell data.** `import_drives.py` brings in real postings
    (2026-10-14), and they need a pass: raw titles, 54 of 83 variants with no
    role archetype. Question coverage still waits on the placement cell's archive.
