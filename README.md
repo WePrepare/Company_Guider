@@ -1,6 +1,6 @@
 # M15 — Company Guider
 
-Part of the [AI Interviewer](https://github.com/MNEMOS-PREP) platform. **This
+Part of the [AI Interviewer](https://github.com/WePrepare) platform. **This
 repo holds one module.** It clones, installs and runs on its own — you do not
 need the other eighteen to work on it.
 
@@ -101,11 +101,11 @@ set M04_BASE_URL=http://127.0.0.1:8104
 ## Shared code is a dependency, not a copy
 
 ```
-@ai/core   github:MNEMOS-PREP/Platform_Core#v0.1.0
-ai-core    git+https://github.com/MNEMOS-PREP/Platform_Core@v0.1.0#subdirectory=python
+@ai/core   github:WePrepare/Platform_Core#v0.1.0
+ai-core    git+https://github.com/WePrepare/Platform_Core@v0.1.0#subdirectory=python
 ```
 
-[Platform_Core](https://github.com/MNEMOS-PREP/Platform_Core) (public) holds the
+[Platform_Core](https://github.com/WePrepare/Platform_Core) (public) holds the
 provenance components, the dependency machinery, DB wiring and the module
 registry. **Pinned by tag on purpose** — this module keeps working on v0.1.0
 until you deliberately bump it, run the tests, and commit the bump. Nineteen
