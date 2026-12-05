@@ -19,6 +19,7 @@ from ai_core.modules_meta import ModuleStatus, module_status
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from .cors import cors_options
 from .router import router
 from .schema import ensure_schema
 
@@ -41,7 +42,7 @@ app = FastAPI(title="M15 — Company Guider", version="0.1.0", lifespan=lifespan
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    **cors_options(),
     allow_credentials=False,
     allow_methods=["*"],
     allow_headers=["*"],
