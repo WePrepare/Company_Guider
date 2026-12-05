@@ -25,6 +25,7 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
+. (Join-Path $PSScriptRoot 'process.ps1')
 
 $root = Split-Path -Parent $PSScriptRoot
 if (-not $RunDir) { $RunDir = Join-Path $root '.run' }
@@ -119,19 +120,6 @@ function Get-RecordedPid {
     return $parsed
 }
 
-function Test-ProcessAlive {
-    param([int] $ProcessId)
-    if (-not $ProcessId) { return $false }
-    # Alive is not enough: Windows reuses PIDs. On 2026-11-17 a .pid file
-    # left from the day before named an msedgewebview2.exe, so M01's API was
-    # reported 'already running' and never started - and a stop would have
-    # killed that unrelated process. Ours is a PowerShell running pane.ps1,
-    # the same test Platform_Shell's stop.ps1 uses to find the tabs it closes.
-    try { $p = Get-CimInstance Win32_Process -Filter "ProcessId=$ProcessId" -ErrorAction Stop }
-    catch { return $false }
-    return [bool]($p -and $p.CommandLine -and $p.CommandLine.ToLower().Contains('pane.ps1'))
-}
-
 Write-Host ''
 Write-Host "  $($session.title)" -ForegroundColor Cyan
 Write-Host ''
@@ -173,7 +161,7 @@ Write-Host ('    {0,-9}  {1,-26}  {2,-7}  {3}' -f '-------', '---', '---', '----
 foreach ($svc in $session.services) {
     $servicePid = Get-RecordedPid -Id $svc.Id
     $state =
-    if (-not (Test-ProcessAlive -ProcessId $servicePid)) { 'stopped' }
+    if (-not (Test-PaneAlive -ProcessId $servicePid -Id $svc.Id -RunDir $RunDir)) { 'stopped' }
     elseif ($ready.ContainsKey($svc.Id)) { 'ready' }
     elseif (-not $svc.Url) { 'running' }
     else { 'starting' }
@@ -226,7 +214,7 @@ function Stop-Pane {
     param([string] $Id)
 
     $servicePid = Get-RecordedPid -Id $Id
-    if (-not (Test-ProcessAlive -ProcessId $servicePid)) {
+    if (-not (Test-PaneAlive -ProcessId $servicePid -Id $Id -RunDir $RunDir)) {
         Write-Host ("    {0,-9} already closed" -f $Id) -ForegroundColor DarkGray
     }
     else {

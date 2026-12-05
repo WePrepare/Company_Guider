@@ -63,6 +63,7 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
+. (Join-Path $PSScriptRoot 'process.ps1')
 
 $root = Split-Path -Parent $PSScriptRoot
 if ($Attach) { $Window = $Attach }
@@ -135,19 +136,6 @@ function Get-HelpFor {
 #  PID bookkeeping
 # ---------------------------------------------------------------------------
 
-function Test-ProcessAlive {
-    param([int] $ProcessId)
-    if (-not $ProcessId) { return $false }
-    # Alive is not enough: Windows reuses PIDs. On 2026-11-17 a .pid file
-    # left from the day before named an msedgewebview2.exe, so M01's API was
-    # reported 'already running' and never started - and a stop would have
-    # killed that unrelated process. Ours is a PowerShell running pane.ps1,
-    # the same test Platform_Shell's stop.ps1 uses to find the tabs it closes.
-    try { $p = Get-CimInstance Win32_Process -Filter "ProcessId=$ProcessId" -ErrorAction Stop }
-    catch { return $false }
-    return [bool]($p -and $p.CommandLine -and $p.CommandLine.ToLower().Contains('pane.ps1'))
-}
-
 function Get-RecordedPid {
     param([string] $Id)
     $file = Join-Path $RunDir "$Id.pid"
@@ -162,7 +150,7 @@ function Clear-StalePid {
     Get-ChildItem -Path $RunDir -Filter '*.pid' -ErrorAction SilentlyContinue | ForEach-Object {
         $recorded = 0
         [void][int]::TryParse((Get-Content -Path $_.FullName -Raw).Trim(), [ref] $recorded)
-        if (-not (Test-ProcessAlive -ProcessId $recorded)) {
+        if (-not (Test-PaneAlive -ProcessId $recorded -Id $_.BaseName -RunDir $RunDir)) {
             Remove-Item -Path $_.FullName -Force -ErrorAction SilentlyContinue
         }
     }
@@ -202,7 +190,7 @@ function Start-Pane {
     $deadline = (Get-Date).AddSeconds(8)
     while ((Get-Date) -lt $deadline) {
         $recorded = Get-RecordedPid -Id $Id
-        if ($recorded -and (Test-ProcessAlive -ProcessId $recorded)) { return $recorded }
+        if ($recorded -and (Test-PaneAlive -ProcessId $recorded -Id $Id -RunDir $RunDir)) { return $recorded }
         Start-Sleep -Milliseconds 120
     }
     return 0
@@ -294,7 +282,7 @@ Write-Host ''
 $launched = @()
 foreach ($svc in $runnable) {
     $existing = Get-RecordedPid -Id $svc.Id
-    if ($existing -and (Test-ProcessAlive -ProcessId $existing)) {
+    if ($existing -and (Test-PaneAlive -ProcessId $existing -Id $svc.Id -RunDir $RunDir)) {
         Write-Host ("    {0,-9} already running   [pid {1}]" -f $svc.Id, $existing) -ForegroundColor DarkGray
         $launched += [pscustomobject]@{ Id = $svc.Id; Label = $svc.Label; Url = $svc.Url; Health = $svc.Health; Pid = $existing }
         continue
