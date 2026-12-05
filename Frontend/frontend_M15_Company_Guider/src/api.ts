@@ -397,11 +397,30 @@ export function useRefreshPage(companyId: string | undefined) {
  * module, which URL, checked when. It belongs on an ops screen and nowhere near
  * a student.
  */
+/**
+ * `/v1/deps` as M15 answers it: a bare list.
+ *
+ * Every module serves that path, and only the shell's dev server routes it to
+ * the screen asking. Where that routing is missing (the production build),
+ * another module's `{module, dependencies}` arrives, and the page's loop over
+ * it throws (Deployment_Analysis e2e, 2026-12-05: M02's and M06's screens went
+ * blank so). An answer that is not M15's reads as no rows, never as a crash
+ * and never as another module's list.
+ */
+export function asOwnDeps(payload: unknown): DependencyStatus[] {
+  if (Array.isArray(payload)) return payload as DependencyStatus[];
+  if (payload && typeof payload === "object" && (payload as { module?: unknown }).module === "M15") {
+    const list = (payload as { dependencies?: unknown }).dependencies;
+    return Array.isArray(list) ? (list as DependencyStatus[]) : [];
+  }
+  return [];
+}
+
 export function useDeps(enabled = true) {
   return useQuery({
     queryKey: m15Keys.deps(),
     enabled,
-    queryFn: () => api.get<DependencyStatus[]>("/v1/deps"),
+    queryFn: async () => asOwnDeps(await api.get<unknown>("/v1/deps")),
     refetchInterval: 30_000,
   });
 }
