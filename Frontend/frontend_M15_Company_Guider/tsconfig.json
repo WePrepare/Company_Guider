@@ -11,7 +11,7 @@
   //     "include": ["src", "../core/src"]
   //
   // pointing at `Frontend/core/`, which has never existed on disk. `@ai/core`
-  // is a versioned git dependency — `github:WePrepare/Platform_Core#v0.7.0`
+  // is a versioned git dependency — `github:MNEMOS-PREP/Platform_Core#v0.7.0`
   // in package.json — and it is installed into `node_modules` like anything
   // else.
   //

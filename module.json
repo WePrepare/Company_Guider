@@ -2,7 +2,7 @@
   "module": "M15",
   "name": "Company Guider",
   "spec": "plan_in_depth/M15_Company_Guider.md",
-  "repo": "https://github.com/WePrepare/Company_Guider",
+  "repo": "https://github.com/MNEMOS-PREP/Company_Guider",
   "owner": "E3",
   "phase": "3",
   "ports": {
@@ -10,7 +10,7 @@
     "frontend": 5215
   },
   "core": {
-    "repo": "https://github.com/WePrepare/Platform_Core",
+    "repo": "https://github.com/MNEMOS-PREP/Platform_Core",
     "version": "v0.6.0"
   },
 
@@ -26,7 +26,7 @@
     {
       "module": "M04",
       "name": "Skill Graph & MNEMOS Memory",
-      "repo": "https://github.com/WePrepare/Memory",
+      "repo": "https://github.com/MNEMOS-PREP/Memory",
       "reason": "candidate theta per topic, to compare against this drive's observed bar",
       "on_missing": "Your preparation — needs M04 Skill Graph to compare you against this drive's bar. Everything else on the page is unaffected.",
       "base_url": "http://127.0.0.1:8104",
@@ -36,7 +36,7 @@
     {
       "module": "M02",
       "name": "JD Parser & Coverage Planner",
-      "repo": "https://github.com/WePrepare/jd-parser-coverage",
+      "repo": "https://github.com/MNEMOS-PREP/jd-parser-coverage",
       "reason": "role archetype and coverage plan for drive-variant matching",
       "on_missing": "Role matching — needs M02 JD Parser. We fall back to the labels students reported themselves, which are usually enough.",
       "base_url": "http://127.0.0.1:8102",

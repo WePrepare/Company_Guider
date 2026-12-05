@@ -29,19 +29,6 @@ jobs:
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-      # Private since 2026-12-02, and a run's own token reads only this repo. A read-only
-      # token (fine-grained, Contents: read; this repo's secret) lets pip and npm fetch
-      # Platform_Core, which both do with git. A sibling checkout passes it as `token`.
-      - name: Read the platform's private repos
-        env:
-          READ_TOKEN: ${{ secrets.WEPREPARE_READ_TOKEN }}
-        run: |
-          if [ -z "$READ_TOKEN" ]; then echo "::error::Add the WEPREPARE_READ_TOKEN secret to this repo (Settings > Secrets and variables > Actions)"; exit 1; fi
-          for from in "https://github.com/" "ssh://git@github.com/" "git@github.com:"; do
-            git config --global --add url."https://x-access-token:${READ_TOKEN}@github.com/".insteadOf "$from"
-          done
 
       - uses: actions/setup-python@v5
         with:
@@ -57,15 +44,13 @@ jobs:
         env:
           NVIDIA_API_KEYS: ${{ secrets.NVIDIA_API_KEYS }}
           NVIDIA_MODEL: nvidia/nemotron-3.5-super-vl-120b-a12b
-          M15_CONTACT_URL: https://github.com/WePrepare
+          M15_CONTACT_URL: https://github.com/MNEMOS-PREP/Company_Guider
           PYTHONIOENCODING: utf-8
         run: python -m backend_M15_Company_Guider.jobs.news --export "$RUNNER_TEMP/company_news.json"
 
       # A single commit on its own branch: the history is not a pile of daily data
       # commits, and main stays clean.
       - name: Publish to the news-data branch
-        env:
-          PUSH_TOKEN: ${{ github.token }}  # the checkout keeps no credentials
         run: |
           set -e
           cp "$RUNNER_TEMP/company_news.json" "$RUNNER_TEMP/out.json"
@@ -76,4 +61,4 @@ jobs:
           cp "$RUNNER_TEMP/out.json" company_news.json
           git add company_news.json
           git commit -m "News cards $(date -u +%Y-%m-%d)"
-          git push --force "https://x-access-token:${PUSH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" news-data
+          git push --force origin news-data

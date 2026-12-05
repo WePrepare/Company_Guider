@@ -1,6 +1,6 @@
 ===============================================================================
   M15 — COMPANY GUIDER · DEPENDENCIES
-  Repo: https://github.com/WePrepare/Company_Guider
+  Repo: https://github.com/MNEMOS-PREP/Company_Guider
   Spec: plan_in_depth/M15_Company_Guider.md
   Last updated: 2026-08-13
 ===============================================================================
@@ -53,10 +53,10 @@ are safe; removing or renaming a field is a breaking change for five modules.
 
 SHARED PLATFORM CODE  —  a versioned dependency, not a copy
 -------------------------------------------------------------------------------
-    https://github.com/WePrepare/Platform_Core   (public)   pinned at v0.6.0
+    https://github.com/MNEMOS-PREP/Platform_Core   (public)   pinned at v0.6.0
 
-  Frontend   "@ai/core": "github:WePrepare/Platform_Core#v0.6.0"
-  Backend    ai-core @ git+https://github.com/WePrepare/Platform_Core@v0.6.0#subdirectory=python
+  Frontend   "@ai/core": "github:MNEMOS-PREP/Platform_Core#v0.6.0"
+  Backend    ai-core @ git+https://github.com/MNEMOS-PREP/Platform_Core@v0.6.0#subdirectory=python
 
 **The provenance components are a platform contract, not module code.**
 `SourceChip`, `CommunityTray`, `ContestedFact`, `StaleBadge` and

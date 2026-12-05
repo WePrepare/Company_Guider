@@ -32,7 +32,7 @@ Three repositories, not three folders.
 
 | | Repo | How this one gets it |
 |---|---|---|
-| **`@ai/core`** | `WePrepare/Platform_Core` | npm git dependency, pinned by tag: `github:WePrepare/Platform_Core#v0.7.0` |
+| **`@ai/core`** | `MNEMOS-PREP/Platform_Core` | npm git dependency, pinned by tag: `github:MNEMOS-PREP/Platform_Core#v0.7.0` |
 | **the shell** | `Platform_Shell`, checked out beside this repo | it imports us; we never import it |
 | **other modules** | one repo each (`Evaluation_Engine`, `Question_Intelligence`, …) | we never import them either — see §6.10 handoffs |
 
