@@ -29,7 +29,9 @@ stay ASCII and run on Windows PowerShell 5.1.
    Regeneration deletes only the exact role's points. Experience reports stay per role.
 2. **Launcher.** `scripts/process.ps1` holds the one process check, loaded by
    `launch.ps1` and `control.ps1`. A recorded PID counts only if its command line
-   runs this repo's own `scripts\pane.ps1` with the same service id.
+   runs a `pane.ps1` with the same service id and the same `.run` directory.
+   (Corrected while planning: requiring this repo's own `pane.ps1` would stop the
+   control tab closing sibling-module tabs, which run the sibling's copy.)
 3. **CORS.** One module, `cors.py`, defines allowed origins: `localhost`,
    `127.0.0.1` and `[::1]` on any port. `M15_CORS_ORIGINS` (comma-separated, exact
    origins) can add more. `*` is ignored.
