@@ -15,7 +15,7 @@ from collections.abc import Callable, Mapping, Sequence
 from datetime import UTC, datetime
 
 from ai_core.dependencies import DependencyRegistry
-from sqlmodel import Session, select
+from sqlmodel import Session, or_, select
 
 from . import assembly, llm, talking_points, verification
 from . import submissions as subs
@@ -52,13 +52,22 @@ def _aware(dt: datetime) -> datetime:
 # ─────────────────────────────────────────────────────────────
 
 
+def _role_scope(statement, column, variant_id: uuid.UUID | None):
+    """What a role view reads: its own rows and the company-wide ones (FR-15.1).
+
+    Never another role's. With no role chosen, everything. For READS only: a
+    delete scoped this way would take the company-wide rows with it.
+    """
+    if variant_id is None:
+        return statement
+    return statement.where(or_(column == variant_id, column == None))  # noqa: E711
+
+
 def _claims_for(
     session: Session, company_id: uuid.UUID, variant_id: uuid.UUID | None
 ) -> list[Claim]:
     stmt = select(Claim).where(Claim.company_id == company_id)
-    if variant_id is not None:
-        stmt = stmt.where(Claim.drive_variant_id == variant_id)
-    return list(session.exec(stmt))
+    return list(session.exec(_role_scope(stmt, Claim.drive_variant_id, variant_id)))
 
 
 def _sources_by_claim(
@@ -306,8 +315,7 @@ def get_company_page(
         candidate_mastery = mastery_fetch(sorted(assembly.topic_frequencies(claims)))
 
     tp_stmt = select(TalkingPoint).where(TalkingPoint.company_id == company_id)
-    if variant_id is not None:
-        tp_stmt = tp_stmt.where(TalkingPoint.drive_variant_id == variant_id)
+    tp_stmt = _role_scope(tp_stmt, TalkingPoint.drive_variant_id, variant_id)
     # NOT `talking_points`: that name is the generation module, imported above.
     stored_points = list(session.exec(tp_stmt))
 
@@ -484,8 +492,7 @@ def claims_for_company(
     see what was thrown out, and a student does not.
     """
     statement = select(Claim).where(Claim.company_id == company_id)
-    if variant_id is not None:
-        statement = statement.where(Claim.drive_variant_id == variant_id)
+    statement = _role_scope(statement, Claim.drive_variant_id, variant_id)
     if block is not None:
         statement = statement.where(Claim.block == block)
     if state is not None:
