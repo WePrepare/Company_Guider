@@ -25,6 +25,7 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
+. (Join-Path $PSScriptRoot 'process.ps1')
 
 $root = Split-Path -Parent $PSScriptRoot
 if (-not $RunDir) { $RunDir = Join-Path $root '.run' }
@@ -119,13 +120,6 @@ function Get-RecordedPid {
     return $parsed
 }
 
-function Test-ProcessAlive {
-    param([int] $ProcessId)
-    if (-not $ProcessId) { return $false }
-    try { $null = Get-Process -Id $ProcessId -ErrorAction Stop; return $true }
-    catch { return $false }
-}
-
 Write-Host ''
 Write-Host "  $($session.title)" -ForegroundColor Cyan
 Write-Host ''
@@ -167,7 +161,7 @@ Write-Host ('    {0,-9}  {1,-26}  {2,-7}  {3}' -f '-------', '---', '---', '----
 foreach ($svc in $session.services) {
     $servicePid = Get-RecordedPid -Id $svc.Id
     $state =
-    if (-not (Test-ProcessAlive -ProcessId $servicePid)) { 'stopped' }
+    if (-not (Test-PaneAlive -ProcessId $servicePid -Id $svc.Id -RunDir $RunDir)) { 'stopped' }
     elseif ($ready.ContainsKey($svc.Id)) { 'ready' }
     elseif (-not $svc.Url) { 'running' }
     else { 'starting' }
@@ -220,7 +214,7 @@ function Stop-Pane {
     param([string] $Id)
 
     $servicePid = Get-RecordedPid -Id $Id
-    if (-not (Test-ProcessAlive -ProcessId $servicePid)) {
+    if (-not (Test-PaneAlive -ProcessId $servicePid -Id $Id -RunDir $RunDir)) {
         Write-Host ("    {0,-9} already closed" -f $Id) -ForegroundColor DarkGray
     }
     else {

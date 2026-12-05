@@ -63,6 +63,7 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
+. (Join-Path $PSScriptRoot 'process.ps1')
 
 $root = Split-Path -Parent $PSScriptRoot
 if ($Attach) { $Window = $Attach }
@@ -135,13 +136,6 @@ function Get-HelpFor {
 #  PID bookkeeping
 # ---------------------------------------------------------------------------
 
-function Test-ProcessAlive {
-    param([int] $ProcessId)
-    if (-not $ProcessId) { return $false }
-    try { $null = Get-Process -Id $ProcessId -ErrorAction Stop; return $true }
-    catch { return $false }
-}
-
 function Get-RecordedPid {
     param([string] $Id)
     $file = Join-Path $RunDir "$Id.pid"
@@ -156,7 +150,7 @@ function Clear-StalePid {
     Get-ChildItem -Path $RunDir -Filter '*.pid' -ErrorAction SilentlyContinue | ForEach-Object {
         $recorded = 0
         [void][int]::TryParse((Get-Content -Path $_.FullName -Raw).Trim(), [ref] $recorded)
-        if (-not (Test-ProcessAlive -ProcessId $recorded)) {
+        if (-not (Test-PaneAlive -ProcessId $recorded -Id $_.BaseName -RunDir $RunDir)) {
             Remove-Item -Path $_.FullName -Force -ErrorAction SilentlyContinue
         }
     }
@@ -196,7 +190,7 @@ function Start-Pane {
     $deadline = (Get-Date).AddSeconds(8)
     while ((Get-Date) -lt $deadline) {
         $recorded = Get-RecordedPid -Id $Id
-        if ($recorded -and (Test-ProcessAlive -ProcessId $recorded)) { return $recorded }
+        if ($recorded -and (Test-PaneAlive -ProcessId $recorded -Id $Id -RunDir $RunDir)) { return $recorded }
         Start-Sleep -Milliseconds 120
     }
     return 0
@@ -288,7 +282,7 @@ Write-Host ''
 $launched = @()
 foreach ($svc in $runnable) {
     $existing = Get-RecordedPid -Id $svc.Id
-    if ($existing -and (Test-ProcessAlive -ProcessId $existing)) {
+    if ($existing -and (Test-PaneAlive -ProcessId $existing -Id $svc.Id -RunDir $RunDir)) {
         Write-Host ("    {0,-9} already running   [pid {1}]" -f $svc.Id, $existing) -ForegroundColor DarkGray
         $launched += [pscustomobject]@{ Id = $svc.Id; Label = $svc.Label; Url = $svc.Url; Health = $svc.Health; Pid = $existing }
         continue
