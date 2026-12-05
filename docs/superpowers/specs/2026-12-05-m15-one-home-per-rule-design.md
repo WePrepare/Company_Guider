@@ -30,8 +30,10 @@ stay ASCII and run on Windows PowerShell 5.1.
 2. **Launcher.** `scripts/process.ps1` holds the one process check, loaded by
    `launch.ps1` and `control.ps1`. A recorded PID counts only if its command line
    runs a `pane.ps1` with the same service id and the same `.run` directory.
-   (Corrected while planning: requiring this repo's own `pane.ps1` would stop the
-   control tab closing sibling-module tabs, which run the sibling's copy.)
+   (Corrected while planning: tabs opened by sibling modules run the sibling's
+   `pane.ps1` and report into this `.run` directory, so requiring this repo's copy
+   would clear their PID files as stale. The review found that the control tab
+   does not close sibling tabs, before or after this change.)
 3. **CORS.** One module, `cors.py`, defines allowed origins: `localhost`,
    `127.0.0.1` and `[::1]` on any port. `M15_CORS_ORIGINS` (comma-separated, exact
    origins) can add more. `*` is ignored.
@@ -47,7 +49,7 @@ regeneration keeps company-wide points; `[::1]`, extra origins and `*`; the proc
 check against this service, another service and an unrelated process.
 
 ## Calls made by the builder (check these)
-- `GET /v1/companies/{id}/claims?variant_id=` will also return company-wide claims,
+- `GET /v1/companies/{id}/claims?variant=` will also return company-wide claims,
   so it matches the page. Ansh's fix did not change it.
 - Restored tests keep Ansh's authorship in the commit message.
 - Helper and test names are left to the builder.
