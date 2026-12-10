@@ -65,7 +65,7 @@ function CompanyRow({ company }: { company: Company }) {
             <span className="block truncate text-sm text-ink-soft">{facts.join(" · ")}</span>
           )}
           {company.aliases.length > 0 && (
-            <span className="provenance mt-0.5 block truncate">
+            <span className="mt-0.5 block truncate text-xs text-ink-faint">
               also {company.aliases.join(", ")}
             </span>
           )}
@@ -226,7 +226,7 @@ export function CompanySearchPage() {
         <section className="mt-10">
           <div className="flex items-baseline justify-between border-b border-line pb-2">
             <p className="rule-label">Most reported by your seniors</p>
-            <p className="provenance">or type any name above</p>
+            <p className="text-xs text-ink-faint">or type any name above</p>
           </div>
           <Panel className="mt-2.5 px-3.5">
             <ul>
