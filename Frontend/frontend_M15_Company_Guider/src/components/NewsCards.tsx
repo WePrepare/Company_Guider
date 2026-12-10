@@ -50,9 +50,10 @@ const TONES_LIGHT: Record<ToneKey, Tone> = {
 /** Panel and text colours for each theme. */
 const PANEL = {
   dark: {
-    bg: "#0b0b0f", text: "#ffffff", muted: "#9a9aa8", faint: "#8b8b99", ghost: "#6f6f7d",
+    // Round 3: the page's own surface, not a near-black slab with a blue cast.
+    bg: "var(--color-surface)", text: "var(--color-ink)", muted: "var(--color-ink-soft)", faint: "var(--color-ink-faint)", ghost: "var(--color-ink-faint)",
     well: "rgb(255 255 255 / 0.05)", track: "rgb(255 255 255 / 0.15)", edge: "rgb(255 255 255 / 0.15)",
-    hover: "hover:bg-white/10", eyebrow: "#86efac", fill: "#86efac", nextBg: "#c9f4c8", nextFg: "#0b0b0f",
+    hover: "hover:bg-white/10", eyebrow: "var(--color-brand)", fill: "var(--color-brand)", nextBg: "#c9f4c8", nextFg: "#0b0b0f",
     warn: "#f2b56b", chipText: "#ffffff",
   },
   light: {
@@ -171,7 +172,8 @@ function Card({
 
   return (
     <li
-      className="relative flex min-h-[22rem] min-w-[17rem] w-[86%] shrink-0 snap-start flex-col rounded-[20px] border p-6 @[46rem]:w-[calc(50%-0.5rem)]"
+      // One update: no fixed height and the full width, instead of a tall card that was mostly empty (round 3).
+      className={`relative flex min-w-[17rem] shrink-0 snap-start flex-col rounded-[20px] border p-6 ${total > 1 ? "min-h-[18rem] w-[86%] @[46rem]:w-[calc(50%-0.5rem)]" : "w-full"}`}
       style={{ background: tone.card, borderColor: tone.border }}
       aria-roledescription="slide"
       aria-label={`${index + 1} of ${total}`}
@@ -293,7 +295,7 @@ export function NewsCards({ claims, company }: { claims: RenderedClaim[]; compan
         if (e.key === "ArrowLeft") go(active - 1);
       }}
       className="@container rounded-[28px] border p-6 outline-none focus-visible:ring-2 focus-visible:ring-[#86efac] sm:p-8"
-      style={{ background: c.bg, borderColor: dark ? "transparent" : "#e3e8e2" }}
+      style={{ background: c.bg, borderColor: dark ? "var(--color-line)" : "#e3e8e2" }}
     >
       <header className="flex items-end justify-between gap-4">
         <div>
@@ -322,6 +324,7 @@ export function NewsCards({ claims, company }: { claims: RenderedClaim[]; compan
         ))}
       </ul>
 
+      {fresh.length > 1 && (
       <div className="mt-2 flex items-center justify-between">
         <div className="flex items-center gap-3">
           <div className="h-[3px] w-28 overflow-hidden rounded-full" style={{ background: c.track }} aria-hidden>
@@ -359,6 +362,7 @@ export function NewsCards({ claims, company }: { claims: RenderedClaim[]; compan
           </button>
         </div>
       </div>
+      )}
     </section>
   );
 }
