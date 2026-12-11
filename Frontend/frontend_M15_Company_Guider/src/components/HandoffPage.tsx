@@ -97,12 +97,11 @@ export function HandoffPage() {
                   , starting with <strong className="font-medium text-ink">{topic}</strong>
                 </>
               )}
-              . It is a separate repo and is not running here, so the handoff stops at this page.
+              . That isn't available right now, so the handoff stops at this page.
             </>
           ) : (
             <>
-              That route belongs to another module of the platform, which is not running alongside
-              this one.
+              That part of WePrepare isn't available right now.
             </>
           )}
         </p>
