@@ -508,7 +508,7 @@ function Wordmark({ onRail = true }: { onRail?: boolean }) {
       <span
         className={`truncate text-sm font-semibold ${onRail ? "text-rail-ink" : "text-ink"}`}
       >
-        AI Interviewer
+        WePrepare
       </span>
     </span>
   );
