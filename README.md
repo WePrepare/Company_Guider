@@ -1,6 +1,6 @@
 # M15 · Company Guider
 
-Part of the [AI Interviewer](https://github.com/MNEMOS-PREP) platform. This repo holds one module and runs on its own, without the other modules.
+Part of the [AI Interviewer](https://github.com/WePrepare) platform. This repo holds one module and runs on its own, without the other modules.
 
 Built on one rule: if we can't show where a fact came from, we don't show the fact.
 
@@ -31,7 +31,7 @@ Dependencies are declared in [`module.json`](module.json), explained in [`depend
 
 ## Shared code
 
-`@ai/core` and `ai-core` come from [Platform_Core](https://github.com/MNEMOS-PREP/Platform_Core), pinned by tag (v0.1.0). This module keeps working on that version until you deliberately bump it, run the tests and commit the bump. The provenance components belong to Platform_Core because what a sourced fact looks like is a platform contract.
+`@ai/core` and `ai-core` come from [Platform_Core](https://github.com/WePrepare/Platform_Core), pinned by tag (v0.1.0). This module keeps working on that version until you deliberately bump it, run the tests and commit the bump. The provenance components belong to Platform_Core because what a sourced fact looks like is a platform contract.
 
 ## Layout
 
