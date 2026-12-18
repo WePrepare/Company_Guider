@@ -65,7 +65,7 @@ function CompanyRow({ company }: { company: Company }) {
             <span className="block truncate text-sm text-ink-soft">{facts.join(" · ")}</span>
           )}
           {company.aliases.length > 0 && (
-            <span className="provenance mt-0.5 block truncate">
+            <span className="mt-0.5 block truncate text-xs text-ink-faint">
               also {company.aliases.join(", ")}
             </span>
           )}
@@ -220,7 +220,24 @@ export function CompanySearchPage() {
         </div>
       )}
 
-      {!searching && recent.length === 0 && (
+      {/* Somewhere to start before typing (2026-12-10): the companies seniors reported on most, from the same list a
+          search reads. It used to open on one sentence under an empty box. */}
+      {!searching && recent.length === 0 && data && data.length > 0 && (
+        <section className="mt-10">
+          <div className="flex items-baseline justify-between border-b border-line pb-2">
+            <p className="rule-label">Most reported by your seniors</p>
+            <p className="text-xs text-ink-faint">or type any name above</p>
+          </div>
+          <Panel className="mt-2.5 px-3.5">
+            <ul>
+              {data.slice(0, 8).map((company) => (
+                <CompanyRow key={company.id} company={company} />
+              ))}
+            </ul>
+          </Panel>
+        </section>
+      )}
+      {!searching && recent.length === 0 && (!data || data.length === 0) && (
         <p className="mt-10 max-w-2xl text-sm text-ink-soft">
           Start typing a company name and its page will come up here.
         </p>
