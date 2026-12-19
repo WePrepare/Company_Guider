@@ -251,21 +251,17 @@ export function MySubmissionsPage() {
             */}
             <Section label="Worth knowing" icon="shield" title="How this list is worked out">
               <Panel tone="sunken" className="p-4">
+                {/* 2026-12-10: this said there was no login and the list lived in this
+                    browser. Since sign-in, reports are tied to the account (candidate.ts
+                    reads the session), so it was telling students something false. */}
                 <p className="measure text-sm text-ink-soft">
-                  There is no login here, on purpose — you were never asked for one. Your reports
-                  are tied to an id stored in{" "}
-                  <strong className="font-medium text-ink">this browser</strong>, which is enough
-                  to count a “helpful” once per person and to show you this page, and is
-                  deliberately not an identity.
+                  Your reports are tied to your account, so this list is the same on any device you
+                  sign in on. Other students see your reports on the company pages; the ones you
+                  posted anonymously (the default) never carry your name.
                 </p>
                 <p className="measure mt-2 text-sm text-ink-soft">
-                  So: submit on your phone and open this on a laptop and the list will be empty,
-                  while the reports themselves are perfectly safe and still on the company pages.
-                  Clearing this site's data has the same effect. If you need a report taken down
+                  Withdraw a report here and it leaves the company pages. If you need one taken down
                   and cannot see it here, the placement cell can find it.
-                </p>
-                <p className="provenance mt-3">
-                  this browser · {candidateId.slice(0, 8)}
                 </p>
               </Panel>
             </Section>

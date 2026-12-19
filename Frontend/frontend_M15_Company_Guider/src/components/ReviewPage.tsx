@@ -34,7 +34,7 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 
-import { relativeDays } from "@ai/core";
+import { getSession, relativeDays } from "@ai/core";
 import {
   useClaimReports,
   useResolveClaimReport,
@@ -67,11 +67,12 @@ import {
 /** Who is deciding. Recorded on the report so a decision has a name on it. */
 const REVIEWER_KEY = "m15.reviewer-name";
 
+/** The signed-in person's name, so nobody has to set one by hand (2026-12-10). A name set earlier the old way still wins. */
 function reviewerName(): string {
   try {
-    return localStorage.getItem(REVIEWER_KEY) ?? "";
+    return localStorage.getItem(REVIEWER_KEY) || getSession()?.name || "";
   } catch {
-    return "";
+    return getSession()?.name ?? "";
   }
 }
 
@@ -485,16 +486,12 @@ export function ReviewPage() {
         </Section>
 
         <p className="provenance">
-          Decisions here are recorded against{" "}
           {reviewerName() ? (
-            <strong className="text-ink">{reviewerName()}</strong>
+            <>Decisions here are recorded against <strong className="text-ink">{reviewerName()}</strong>. </>
           ) : (
-            <>
-              no name — set one with{" "}
-              <code className="font-mono">localStorage.setItem("m15.reviewer-name", "…")</code>
-            </>
+            <>Decisions here are recorded against your account. Add your name in Settings so a decision shows who made it. </>
           )}
-          . <Link to="/companies" className="text-brand hover:underline">Back to the companies</Link>
+          <Link to="/companies" className="text-brand hover:underline">Back to the companies</Link>
         </p>
       </div>
     </AppShell>
