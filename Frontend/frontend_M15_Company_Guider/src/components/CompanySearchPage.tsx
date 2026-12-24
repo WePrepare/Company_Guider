@@ -225,7 +225,10 @@ export function CompanySearchPage() {
       {!searching && recent.length === 0 && data && data.length > 0 && (
         <section className="mt-10">
           <div className="flex items-baseline justify-between border-b border-line pb-2">
-            <p className="rule-label">Most reported by your seniors</p>
+            {/* The claim needs reports behind it: with none yet, it sat above eight rows of "no reports yet". */}
+            <p className="rule-label">
+              {data.some((company) => (company.report_count ?? 0) > 0) ? "Most reported by your seniors" : "Companies to start with"}
+            </p>
             <p className="text-xs text-ink-faint">or type any name above</p>
           </div>
           <Panel className="mt-2.5 px-3.5">
