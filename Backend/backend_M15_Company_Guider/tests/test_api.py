@@ -15,6 +15,7 @@ import pytest
 from backend_M15_Company_Guider import service
 from backend_M15_Company_Guider.models import (
     BlockKind,
+    Company,
     DataSufficiency,
     Difficulty,
     ExperienceRating,
@@ -308,6 +309,20 @@ def test_http_search_resolves_aliases(client, company):
     assert len(client.get("/v1/companies", params={"q": "Zoho Corp"}).json()) == 1
     assert len(client.get("/v1/companies", params={"q": "zoho"}).json()) == 1
     assert client.get("/v1/companies", params={"q": "Infosys"}).json() == []
+
+
+def test_http_search_understands_initials(client, session):
+    """"TCS" found nothing on the live site: the row says "Tata Consultancy Services" and has no alias."""
+    session.add(Company(canonical_name="Tata Consultancy Services"))
+    session.add(Company(canonical_name="Tata Technologies"))
+    session.commit()
+
+    def names(q: str) -> list[str]:
+        return [c["canonical_name"] for c in client.get("/v1/companies", params={"q": q}).json()]
+
+    assert names("TCS") == ["Tata Consultancy Services"]
+    assert names("tc") == ["Tata Consultancy Services"]
+    assert names("tcx") == []
 
 
 def test_http_unknown_company_is_404(client):
