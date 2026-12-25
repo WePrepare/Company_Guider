@@ -100,6 +100,12 @@ class HelpfulVote(BaseModel):
     candidate_id: uuid.UUID
 
 
+def _initials(name: str) -> str:
+    """"Tata Consultancy Services" -> "tcs": how students write it. A one-word name has none."""
+    words = [w for w in (part.strip("().,&") for part in name.lower().split()) if w]
+    return "".join(w[0] for w in words) if len(words) > 1 else ""
+
+
 @router.get("/companies", response_model=list[CompanyListItem])
 def search_companies(
     q: str = Query("", description="name or alias fragment"),
@@ -122,7 +128,9 @@ def search_companies(
         rows = [
             c
             for c in rows
-            if needle in c.canonical_name.lower() or any(needle in a.lower() for a in c.aliases)
+            if needle in c.canonical_name.lower()
+            or any(needle in a.lower() for a in c.aliases)
+            or (len(needle) >= 2 and _initials(c.canonical_name).startswith(needle))
         ]
 
     counts = dict(

@@ -164,7 +164,7 @@ export function CompanySearchPage() {
             type="search"
             value={q}
             onChange={(event) => setQ(event.target.value)}
-            placeholder="Zoho, TCS, Fidelity…"
+            placeholder="TCS, Infosys, Fidelity…"
             autoComplete="off"
             className="w-full rounded-md border border-line-strong bg-surface py-2.5 pr-14 pl-10 text-ink transition-[border-color,box-shadow] outline-none placeholder:text-ink-faint hover:border-ink-faint focus:border-brand focus:ring-2 focus:ring-brand/25"
           />
