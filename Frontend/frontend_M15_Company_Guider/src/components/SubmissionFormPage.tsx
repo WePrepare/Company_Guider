@@ -285,11 +285,6 @@ export function SubmissionFormPage() {
               not visibly change yet — saying so here is the difference between
               "it worked" and "did that do anything?" */}
           <div className="mt-6 space-y-3">
-            <Callout tone="positive" icon="check" title="You have the full pack unlocked.">
-              <p className="mt-0.5">
-                Preparation, talking points and the practice handoffs are open on this company now.
-              </p>
-            </Callout>
             {accepted?.queued_for_review ? (
               <Callout tone="note" icon="clock" title="A person will read this one first.">
                 <p className="mt-0.5">
@@ -330,7 +325,7 @@ export function SubmissionFormPage() {
           You gave this drive. Three minutes?
         </h1>
         <p className="measure mt-3 text-read text-pretty text-ink-soft">
-          Your batchmates get this next year, and it unlocks the full pack for you right now.
+          Your batchmates read this next year, and it is what fills this company's page.
           Posted anonymously unless you say otherwise — we never show your name against a report
           you marked anonymous.
         </p>
