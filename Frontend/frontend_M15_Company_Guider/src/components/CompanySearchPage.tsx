@@ -173,7 +173,7 @@ export function CompanySearchPage() {
           </span>
         </div>
         <p className="mt-2 text-xs text-ink-faint">
-          Name or any alias — “TCS”, “Tata Consultancy” and “NQT” all find the same company.
+          Name or short form — “TCS” and “Tata Consultancy” find the same company.
         </p>
       </div>
 
