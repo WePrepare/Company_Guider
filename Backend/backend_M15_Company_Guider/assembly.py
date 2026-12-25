@@ -45,6 +45,7 @@ from .models import (
     VerificationState,
 )
 from .ranking import rank_questions
+from .submissions import awaiting_review
 from .trust import is_stale
 
 #: Report-count thresholds for `data_sufficiency` (§5, EC-15.1, EC-15.2).
@@ -97,6 +98,16 @@ def readable_text(claim: Claim) -> str:
     return claim.text
 
 
+def stale_now(claim: Claim, now: datetime) -> bool:
+    """Out of date today, not on the day it was last checked.
+
+    `Claim.is_stale` is only written when a company is re-verified, which happens when
+    somebody adds or removes a report. A company nobody reported on again kept its facts
+    marked current for ever, which is exactly the company whose facts have aged.
+    """
+    return claim.is_stale or is_stale(claim.block, claim.last_confirmed_at, now)
+
+
 def render_claim(
     claim: Claim,
     sources: Sequence[ClaimSource],
@@ -118,7 +129,7 @@ def render_claim(
         structured=claim.structured,
         stance=claim.stance,
         verification_state=claim.verification_state,
-        is_stale=claim.is_stale,
+        is_stale=stale_now(claim, now),
         corroboration_count=claim.corroboration_count,
         contradiction_count=claim.contradiction_count,
         freshest_source_at=freshest,
@@ -192,6 +203,7 @@ def render_experiences(
                 tip=sub.tip,
                 helpful_count=sub.helpful_count,
                 submitted_at=_aware(sub.submitted_at),
+                drive_date=sub.drive_date,
             )
         )
     return out
@@ -333,7 +345,7 @@ def build_ranked_questions(
             topic=scored.topic,
             corroboration_count=scored.claim.corroboration_count,
             verification_state=scored.claim.verification_state,
-            is_stale=scored.claim.is_stale,
+            is_stale=stale_now(scored.claim, now),
             matches_gap=scored.matches_gap,
             reason=scored.reason,
         )
@@ -419,10 +431,12 @@ def build_start_here(
             headline="Know the format before you walk in",
             detail=(
                 f"We have the reported round structure for {company.canonical_name}. "
-                "Practise in that exact format."
+                "Pick the drive you are sitting and practise for it."
             ),
-            cta_label="Practise this format",
-            cta_target=f"/mock?company={company.id}",
+            # Not `/mock?company=`: a mock is planned from a DRIVE, and with only a
+            # company it is a general interview under a button that promised this one.
+            cta_label="Choose your drive",
+            cta_target=f"/companies/{company.id}/prep",
         )
     return StartHere(
         headline=f"We don't have much on {company.canonical_name} yet",
@@ -458,7 +472,9 @@ def assemble_page(
     now = now or datetime.now(UTC)
     rounds_by_submission = rounds_by_submission or {}
 
-    live_subs = [s for s in submissions if s.deleted_at is None]
+    # A flagged report waits for a person: its words may name somebody, and its facts
+    # are the ones that disagreed. Neither is on the page until it has been read.
+    live_subs = [s for s in submissions if s.deleted_at is None and not awaiting_review(s)]
     report_count = len(live_subs)
 
     blocks = build_fact_blocks(claims, sources_by_claim, now)

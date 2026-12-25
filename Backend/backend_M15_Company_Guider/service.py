@@ -9,6 +9,7 @@ writes rows around it.
 
 from __future__ import annotations
 
+import re
 import uuid
 from collections import defaultdict
 from collections.abc import Callable, Mapping, Sequence
@@ -131,7 +132,14 @@ def reverify_company(
                 ExperienceSubmission.deleted_at == None,  # noqa: E711
             )
         )
+        # A flagged report counts for nothing until a person has read it.
+        if not subs.awaiting_review(s)
     }
+    upheld: dict[uuid.UUID, int] = defaultdict(int)
+    for report in session.exec(
+        select(ClaimReport).where(ClaimReport.company_id == company_id, ClaimReport.upheld == True)  # noqa: E712
+    ):
+        upheld[report.claim_id] += 1
 
     for claim in claims:
         usable = [
@@ -145,6 +153,12 @@ def reverify_company(
         ]
         result = verification.verify(claim, usable, contradicting_sources, now=now)
         verification.apply(claim, result)
+        # A correction somebody upheld is a decision, not a cached value. Re-deriving the
+        # state from the sources alone put the fact back to confirmed the next time any
+        # student reported on this company.
+        if claim.id in upheld and claim.verification_state is not VerificationState.rejected:
+            claim.verification_state = VerificationState.contested
+            claim.contradiction_count += upheld[claim.id]
         session.add(claim)
 
     session.commit()
@@ -180,13 +194,18 @@ def submit_experience(
 
     flags, consistency, duplicate = subs.verify_submission(payload, existing, peer_shapes)
 
+    submission, rounds = subs.to_rows(payload, flags, consistency)
     if duplicate is not None:
-        # Same candidate + company + drive_date is an update, not an insert.
+        # Same candidate + company + drive_date is an update, not an insert. It keeps its
+        # id, so the votes other students gave it still belong to something.
+        submission.id = duplicate.id
+        submission.helpful_count = duplicate.helpful_count
+        for row in rounds:
+            row.submission_id = submission.id
         _purge_submission_evidence(session, duplicate.id)
         session.delete(duplicate)
         session.commit()
 
-    submission, rounds = subs.to_rows(payload, flags, consistency)
     session.add(submission)
     for row in rounds:
         session.add(row)
@@ -201,21 +220,34 @@ def submit_experience(
     return submission, flags
 
 
+def _same_words(text: str) -> str:
+    """One question typed two ways is one question: case, spacing and the last stop."""
+    return re.sub(r"\s+", " ", text or "").strip().rstrip(".?!").strip().casefold()
+
+
 def _upsert_claim(session: Session, claim: Claim, source: ClaimSource) -> Claim:
     """Attach the source to an existing identical claim, or create a new one.
 
     Identity is (company, variant, block, normalised text). This is what turns a
     second independent report into a corroboration rather than a duplicate row.
     """
-    existing = session.exec(
-        select(Claim).where(
-            Claim.company_id == claim.company_id,
-            Claim.drive_variant_id == claim.drive_variant_id,
-            Claim.block == claim.block,
-            Claim.text == claim.text,
-        )
-    ).first()
-
+    wanted = _same_words(claim.text)
+    existing = next(
+        (
+            row
+            for row in session.exec(
+                select(Claim)
+                .where(
+                    Claim.company_id == claim.company_id,
+                    Claim.drive_variant_id == claim.drive_variant_id,
+                    Claim.block == claim.block,
+                )
+                .order_by(Claim.first_seen_at)
+            )
+            if _same_words(row.text) == wanted
+        ),
+        None,
+    )
     if existing is None:
         session.add(claim)
         session.add(source)
@@ -256,6 +288,92 @@ def delete_submission(session: Session, submission_id: uuid.UUID) -> ExperienceS
     reverify_company(session, submission.company_id)
     session.refresh(submission)
     return submission
+
+
+def erase_candidate(session: Session, candidate_id: uuid.UUID) -> int:
+    """Everything this student gave, gone for good. Returns how many rows went.
+
+    `delete_submission` hides a report and keeps the row, which is right for taking one
+    back and wrong for "delete my data". This removes the reports, their rounds, the
+    evidence they gave, and any fact that rested on nothing else: a remembered question
+    is the student's own words. A correction somebody already decided keeps the decision
+    and loses the student.
+    """
+    removed = 0
+    touched: set[uuid.UUID] = set()
+    claim_ids: set[uuid.UUID] = set()
+
+    mine = list(
+        session.exec(
+            select(ExperienceSubmission).where(ExperienceSubmission.candidate_id == candidate_id)
+        )
+    )
+    own_ids = {s.id for s in mine}
+
+    for vote in list(
+        session.exec(
+            select(ExperienceHelpfulVote).where(ExperienceHelpfulVote.candidate_id == candidate_id)
+        )
+    ):
+        other = session.get(ExperienceSubmission, vote.submission_id)
+        if other is not None and other.id not in own_ids:
+            other.helpful_count = max(other.helpful_count - 1, 0)
+            session.add(other)
+        session.delete(vote)
+        removed += 1
+
+    for submission in mine:
+        touched.add(submission.company_id)
+        for source in session.exec(
+            select(ClaimSource).where(ClaimSource.submission_id == submission.id)
+        ):
+            claim_ids.add(source.claim_id)
+        for vote in list(
+            session.exec(
+                select(ExperienceHelpfulVote).where(
+                    ExperienceHelpfulVote.submission_id == submission.id
+                )
+            )
+        ):
+            session.delete(vote)
+        _purge_submission_evidence(session, submission.id)
+    session.flush()
+    for submission in mine:
+        session.delete(submission)
+        removed += 1
+
+    for report in list(
+        session.exec(select(ClaimReport).where(ClaimReport.candidate_id == candidate_id))
+    ):
+        if report.reviewed_at is None:
+            session.delete(report)
+        else:
+            report.candidate_id = None
+            report.note = ""
+            session.add(report)
+        removed += 1
+    session.flush()
+
+    for claim_id in claim_ids:
+        if session.exec(select(ClaimSource).where(ClaimSource.claim_id == claim_id)).first():
+            continue
+        for point in list(
+            session.exec(select(TalkingPoint).where(TalkingPoint.prompt_claim_id == claim_id))
+        ):
+            session.delete(point)
+        for report in list(
+            session.exec(select(ClaimReport).where(ClaimReport.claim_id == claim_id))
+        ):
+            session.delete(report)
+        session.flush()
+        claim = session.get(Claim, claim_id)
+        if claim is not None:
+            session.delete(claim)
+    session.commit()
+
+    for company_id in touched:
+        reverify_company(session, company_id)
+    return removed
 
 
 def mark_helpful(
@@ -633,8 +751,9 @@ def review_submission(
     if not accepted:
         return delete_submission(session, submission_id)
 
-    session.refresh(submission)
     reverify_company(session, submission.company_id)
+    # After, not before: re-verifying commits, and a committed row reads as empty.
+    session.refresh(submission)
     return submission
 
 

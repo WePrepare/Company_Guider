@@ -85,7 +85,10 @@ function ExperienceCard({
         )}
         <span className="provenance ml-auto">
           {experience.candidate_id ? "named" : "anonymous"} ·{" "}
-          {relativeDays(experience.submitted_at)}
+          {/* The drive's age, not the report's: "2 days ago" over a drive from two years back misled. */}
+          {experience.drive_date
+            ? `drive ${relativeDays(experience.drive_date)}`
+            : relativeDays(experience.submitted_at)}
         </span>
       </div>
 

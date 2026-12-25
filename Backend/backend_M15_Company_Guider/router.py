@@ -20,7 +20,7 @@ from ai_core.guard import candidate_guard, identity_headers, require_candidate, 
 from ai_core.identity import Principal, Role
 from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from pydantic import BaseModel, create_model
-from sqlalchemy import func
+from sqlalchemy import func, or_
 from sqlmodel import Session, select
 
 from . import service
@@ -129,10 +129,19 @@ def search_companies(
         session.exec(
             select(ExperienceSubmission.company_id, func.count())
             .where(ExperienceSubmission.deleted_at.is_(None))
+            # The page's own count: a flagged report is not on it until somebody has read it.
+            .where(
+                or_(
+                    ExperienceSubmission.verification_plausible.is_(True),
+                    ExperienceSubmission.verification_reviewed_by_human.is_(True),
+                )
+            )
             .group_by(ExperienceSubmission.company_id)
         ).all()
     )
 
+    # Most reported first: the page opens on the top of this list under that heading.
+    rows.sort(key=lambda c: (-counts.get(c.id, 0), c.canonical_name.lower()))
     return [
         CompanyListItem(
             id=c.id,
@@ -520,6 +529,20 @@ def delete_submission(
         raise HTTPException(status.HTTP_404_NOT_FOUND, "submission not found")
 
 
+@router.delete("/submissions/candidate/{candidate_id}", tags=["rights"])
+def erase_candidate(
+    candidate_id: uuid.UUID,
+    session: Session = Depends(get_session),
+    principal: Principal | None = Depends(guard),
+) -> dict:
+    """Erase what this student gave: reports, votes and corrections. Theirs or an admin's to ask."""
+    require_candidate(principal, candidate_id)
+    return {
+        "erased": str(candidate_id),
+        "removed": service.erase_candidate(session, candidate_id),
+    }
+
+
 @router.post("/experiences/{submission_id}/helpful", response_model=RenderedExperience)
 def mark_helpful(
     submission_id: uuid.UUID,
@@ -539,6 +562,7 @@ def mark_helpful(
         tip=submission.tip,
         helpful_count=submission.helpful_count,
         submitted_at=submission.submitted_at,
+        drive_date=submission.drive_date,
     )
 
 
@@ -555,6 +579,13 @@ QueuedSubmission = create_model(
 )
 
 
+def _for_reviewer(row: ExperienceSubmission) -> QueuedSubmission:
+    """A report as a reviewer may see it: without its author when it is anonymous."""
+    return QueuedSubmission(
+        **{**row.model_dump(), "candidate_id": None if row.anonymous else row.candidate_id}
+    )
+
+
 @router.get(
     "/submissions/queue",
     response_model=list[QueuedSubmission],
@@ -569,12 +600,7 @@ def get_review_queue(session: Session = Depends(get_session)) -> list[QueuedSubm
     browser. Judging whether a narrative is fit to publish does not need to
     know who wrote it.
     """
-    return [
-        QueuedSubmission(
-            **{**row.model_dump(), "candidate_id": None if row.anonymous else row.candidate_id}
-        )
-        for row in service.review_queue(session)
-    ]
+    return [_for_reviewer(row) for row in service.review_queue(session)]
 
 
 @router.get("/submissions/mine", response_model=list[ExperienceSubmission])
@@ -597,14 +623,14 @@ class SubmissionReview(BaseModel):
 
 @router.post(
     "/submissions/{submission_id}/review",
-    response_model=ExperienceSubmission | None,
+    response_model=QueuedSubmission | None,
     dependencies=[Depends(placement_staff)],
 )
 def review_submission(
     submission_id: uuid.UUID,
     payload: SubmissionReview,
     session: Session = Depends(get_session),
-) -> ExperienceSubmission | None:
+) -> QueuedSubmission | None:
     """Close a queued submission (§6.7).
 
     Rejecting withdraws the evidence and re-verifies every claim it supported,
@@ -614,9 +640,11 @@ def review_submission(
     """
     if session.get(ExperienceSubmission, submission_id) is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "submission not found")
-    return service.review_submission(
+    row = service.review_submission(
         session, submission_id, accepted=payload.accepted, note=payload.note
     )
+    # The queue leaves the author out of an anonymous report; so does the answer to a decision.
+    return None if row is None else _for_reviewer(row)
 
 
 # ─────────────────────────────────────────────────────────────

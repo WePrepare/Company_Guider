@@ -235,7 +235,8 @@ export function PrepPage() {
         <h1 className="mt-1.5 text-title font-semibold text-ink">Your preparation</h1>
       </header>
 
-      {page.start_here && (
+      {/* Not when it points here: the drives to choose from are further down this page. */}
+      {page.start_here && page.start_here.cta_target !== `/companies/${companyId}/prep` && (
         <Panel tone="brand" className="mt-6 p-5">
           <p className="rule-label flex items-center gap-1.5 text-brand">
             <Icon name="zap" size={13} />

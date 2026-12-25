@@ -37,7 +37,7 @@ from ..models import (
 from ..trust import is_ingestible, stance_for, ttl_days_for
 from . import extract as extract_module
 from . import validate as validate_module
-from .fetcher import MIN_INTERVAL, fetch
+from .fetcher import MIN_INTERVAL, _is_on_domain, fetch
 from .robots import RobotsCache
 
 #: The curated fields, in the order a human fills them in.
@@ -289,7 +289,9 @@ def purge_takedown(session: Session, takedown_id: uuid.UUID) -> int:
         url = source.url or ""
         if row.url and url.rstrip("/") != row.url.rstrip("/"):
             continue
-        if row.domain and row.domain.lower() not in url.lower():
+        # The host, not the text: "ey.com" is inside "money.com", and removing one
+        # company's pages must not take another's with them.
+        if row.domain and not _is_on_domain(urlparse(url).netloc, row.domain):
             continue
         if not row.url and not row.domain:
             continue
