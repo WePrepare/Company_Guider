@@ -312,7 +312,7 @@ def test_http_search_resolves_aliases(client, company):
 
 
 def test_http_search_understands_initials(client, session):
-    """"TCS" found nothing on the live site: the row says "Tata Consultancy Services" and has no alias."""
+    """TCS found nothing: the row is "Tata Consultancy Services", with no alias."""
     session.add(Company(canonical_name="Tata Consultancy Services"))
     session.add(Company(canonical_name="Tata Technologies"))
     session.commit()
