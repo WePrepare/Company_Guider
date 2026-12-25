@@ -673,6 +673,8 @@ class RenderedExperience(BaseModel):
     tip: str | None = None
     helpful_count: int = 0
     submitted_at: datetime
+    #: The day of the drive it describes, which can be long before it was written.
+    drive_date: date | None = None
 
 
 class RatingAggregate(BaseModel):

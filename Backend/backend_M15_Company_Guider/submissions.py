@@ -20,7 +20,7 @@ from __future__ import annotations
 
 import re
 from collections.abc import Sequence
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, time
 
 from .models import (
     BlockKind,
@@ -59,9 +59,13 @@ KNOWN_TOPICS = frozenset(
 
 #: Cheap pre-publication screen. Narratives render verbatim, which makes every
 #: card a publication decision rather than only a data one (EC-15.22, §16.6).
+#: The role is matched in any case ("HR Priya", "The Interviewer Ramesh"); the name
+#: itself must be capitalised. "HR Round" and its like name nobody.
 _NAME_HINT = re.compile(
-    r"\b(?:interviewer|panelist|panellist|manager|hr)\s+(?:was\s+|named\s+)?"
-    r"(?:mr\.?|ms\.?|mrs\.?|dr\.?)?\s*[A-Z][a-z]{2,}",
+    r"\b(?i:interviewer|panelist|panellist|manager|hr)\s+(?:was\s+|named\s+)?"
+    r"(?!(?:Round|Rounds|Interview|Interviews|Team|Questions?|Manager|Department|Discussion)\b)"
+    r"[A-Z][a-z]{2,}"
+    r"|\b(?i:mr|mrs|ms|dr|prof)\.?\s+[A-Z][a-z]+",
 )
 _ABUSE_HINT = re.compile(
     r"\b(?:scam|fraud|worst company|cheats?|liars?|pathetic|garbage)\b",
@@ -174,6 +178,10 @@ def verify_submission(
     flags += check_low_effort(payload)
     flags += screen_narrative(payload.narrative)
     flags += screen_narrative(payload.tip)
+    # A remembered question is shown word for word too.
+    for r in payload.rounds:
+        for question in r.remembered_questions:
+            flags += [f for f in screen_narrative(question) if f not in flags]
 
     duplicate = find_duplicate(payload, existing)
     consistency = consistency_with_peers(payload, peer_round_shapes)
@@ -230,6 +238,26 @@ def to_rows(
 # ─────────────────────────────────────────────────────────────
 
 
+def evidence_date(submission: ExperienceSubmission) -> datetime:
+    """When this account was true: the day of the drive, not the day it was typed.
+
+    The form asks for the date because "it is what tells juniors whether this is still
+    current". Dated by submission instead, a drive from two years ago written up today
+    was this week's evidence: fully trusted, never out of date, "reported this season".
+    `archive.py` has always dated a cell record this way, for the same reason.
+    """
+    drive = datetime.combine(submission.drive_date, time.min, tzinfo=UTC)
+    typed = submission.submitted_at
+    if typed.tzinfo is None:
+        typed = typed.replace(tzinfo=UTC)
+    return min(drive, typed)
+
+
+def awaiting_review(submission: ExperienceSubmission) -> bool:
+    """Flagged, and nobody has read it yet: it is not on the page until somebody has."""
+    return bool(submission.verification_flags) and not submission.verification_reviewed_by_human
+
+
 def _claim(
     submission: ExperienceSubmission,
     block: BlockKind,
@@ -244,15 +272,15 @@ def _claim(
         text=text,
         structured=structured,
         stance=Stance.fact,
-        first_seen_at=submission.submitted_at,
-        last_confirmed_at=submission.submitted_at,
+        first_seen_at=evidence_date(submission),
+        last_confirmed_at=evidence_date(submission),
         ttl_days=ttl_days_for(block) or 3650,
     )
     source = ClaimSource(
         claim_id=claim.id,
         source_type=SourceType.student_submission,
         submission_id=submission.id,
-        retrieved_at=submission.submitted_at,
+        retrieved_at=evidence_date(submission),
         excerpt=text[:300],
         # Independence is per *student*: two submissions from the same
         # candidate are ONE source (§6.4 step 2).

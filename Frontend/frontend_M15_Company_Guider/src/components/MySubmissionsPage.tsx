@@ -199,11 +199,6 @@ export function MySubmissionsPage() {
               />
               <Stat value={helpful} label="found helpful" sub="by other students" />
               <Stat
-                value={rows.length - live.length}
-                label="withdrawn"
-                sub={rows.length === live.length ? "none" : "no longer counted"}
-              />
-              <Stat
                 value={new Set(live.map((r) => r.company_id)).size}
                 label="companies"
                 sub="you have reported on"
@@ -260,8 +255,8 @@ export function MySubmissionsPage() {
                   posted anonymously (the default) never carry your name.
                 </p>
                 <p className="measure mt-2 text-sm text-ink-soft">
-                  Withdraw a report here and it leaves the company pages. If you need one taken down
-                  and cannot see it here, the placement cell can find it.
+                  Withdraw a report here and it leaves the company pages. To have your reports
+                  deleted for good, use the deletion request in Settings.
                 </p>
               </Panel>
             </Section>

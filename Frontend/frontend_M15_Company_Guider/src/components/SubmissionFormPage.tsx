@@ -293,9 +293,8 @@ export function SubmissionFormPage() {
             {accepted?.queued_for_review ? (
               <Callout tone="note" icon="clock" title="A person will read this one first.">
                 <p className="mt-0.5">
-                  Something in it needs a human look before it becomes a public fact — usually a
-                  detail that disagrees with the reports already on file. Your narrative and tip
-                  are unaffected.
+                  Something in it needs a human look first: a name, or a detail that disagrees with
+                  the reports already on file. Your report joins the page once they have read it.
                 </p>
               </Callout>
             ) : (
@@ -447,7 +446,7 @@ export function SubmissionFormPage() {
                         id={id}
                         type="number"
                         min={1}
-                        max={600}
+                        max={480}
                         inputMode="numeric"
                         value={round.duration_min ?? ""}
                         onChange={(event) =>

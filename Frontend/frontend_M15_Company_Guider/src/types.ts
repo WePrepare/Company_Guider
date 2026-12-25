@@ -81,6 +81,8 @@ export interface RenderedExperience {
   tip: string | null;
   helpful_count: number;
   submitted_at: string;
+  /** The day of the drive it describes, which can be long before it was written. */
+  drive_date: string | null;
 }
 
 export interface RatingAggregate {

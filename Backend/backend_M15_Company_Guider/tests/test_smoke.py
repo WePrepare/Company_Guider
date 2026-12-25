@@ -22,7 +22,7 @@ Two properties, and they are the ones a service has to hold on its own:
 from __future__ import annotations
 
 import uuid
-from datetime import date
+from datetime import date, timedelta
 
 import pytest
 
@@ -79,7 +79,8 @@ def populated_fixture(session, company):
             ExperienceSubmissionIn(
                 candidate_id=uuid.uuid4(),
                 company_id=company.id,
-                drive_date=date(2026, 8, 1),
+                # Recent, because a fact is as old as its drive.
+                drive_date=date.today() - timedelta(days=5),
                 campus="Coimbatore",
                 rounds=[
                     SubmittedRoundIn(
